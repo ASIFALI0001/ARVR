@@ -6,3 +6,6 @@ dist
 .env.*
 .vite
 out
+
+# Raw Z-Anatomy source models (large; the optimised GLBs are built from these)
+raw-models/
