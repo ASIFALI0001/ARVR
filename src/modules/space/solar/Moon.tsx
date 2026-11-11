@@ -2,10 +2,10 @@ import { useRef, useState, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useTexture, Text, Html, Billboard } from '@react-three/drei';
 import * as THREE from 'three';
-import type { MoonData } from '../data/solarSystem';
-import { sim } from '../simStore';
+import type { MoonData } from './solarSystemData';
+import { sim } from './simStore';
 import { moonMeanMotionPerSecond, rotationSpeedPerSecond, deterministicPhase } from './orbitalMath';
-import { SECONDS_PER_YEAR_AT_1X } from '../data/solarSystem';
+import { SECONDS_PER_YEAR_AT_1X } from './solarSystemData';
 import { registerBody, unregisterBody } from './bodyRegistry';
 
 interface MoonProps {

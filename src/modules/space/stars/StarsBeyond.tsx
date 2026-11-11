@@ -1,12 +1,12 @@
 import { Suspense, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
-import { ModuleHeader } from '../components/ModuleHeader';
-import ConstellationViewer from '../components/modules/stars/ConstellationViewer';
-import StarLifeCycle, { LIFE_STAGES } from '../components/modules/stars/StarLifeCycle';
-import BlackHole from '../components/modules/stars/BlackHole';
-import { CONSTELLATIONS } from '../components/modules/stars/constellationData';
-import '../App.css';
+import { ModuleHeader } from '../../../components/ModuleHeader';
+import ConstellationViewer from './ConstellationViewer';
+import StarLifeCycle, { LIFE_STAGES } from './StarLifeCycle';
+import BlackHole from './BlackHole';
+import { CONSTELLATIONS } from './constellationData';
+import '../../../App.css';
 
 interface Props {
   onBack: () => void;

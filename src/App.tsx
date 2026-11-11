@@ -2,11 +2,11 @@ import { useState } from 'react';
 import CategoryLanding from './pages/CategoryLanding';
 import SpaceLanding from './pages/SpaceLanding';
 import BiologyLanding from './pages/BiologyLanding';
-import SolarSystemModule from './pages/SolarSystemModule';
-import DayNightSeasons from './pages/DayNightSeasons';
-import EclipsesMoonPhases from './pages/EclipsesMoonPhases';
-import StarsBeyond from './pages/StarsBeyond';
-import HumanBody from './pages/HumanBody';
+import SolarSystemModule from './modules/space/solar/SolarSystemModule';
+import DayNightSeasons from './modules/space/daynight/DayNightSeasons';
+import EclipsesMoonPhases from './modules/space/eclipses/EclipsesMoonPhases';
+import StarsBeyond from './modules/space/stars/StarsBeyond';
+import HumanBody from './modules/physiology/HumanBody';
 
 export type View =
   | 'category'

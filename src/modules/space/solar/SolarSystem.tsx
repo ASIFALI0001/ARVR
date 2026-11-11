@@ -2,7 +2,7 @@ import { Sun } from './Sun';
 import { Planet } from './Planet';
 import { OrbitLine } from './OrbitLine';
 import { AsteroidBelt } from './AsteroidBelt';
-import { PLANETS, SUN, AU_UNIT } from '../data/solarSystem';
+import { PLANETS, SUN, AU_UNIT } from './solarSystemData';
 
 interface SolarSystemProps {
   scaleMode: 'visual' | 'true';

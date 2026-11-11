@@ -1,15 +1,15 @@
 import { useState, useEffect } from 'react';
 import { Canvas } from '@react-three/fiber';
-import { ModuleHeader } from '../components/ModuleHeader';
-import WholeBody from '../components/biology/WholeBody';
-import OrganSystems from '../components/biology/OrganSystems';
-import { BeatingHeart, DEFAULT_BPM } from '../components/biology/BeatingHeart';
-import Lungs from '../components/biology/Lungs';
-import Brain from '../components/biology/Brain';
-import Digestion from '../components/biology/Digestion';
-import CrossSection from '../components/biology/CrossSection';
-import ScaleZoom from '../components/biology/ScaleZoom';
-import '../App.css';
+import { ModuleHeader } from '../../components/ModuleHeader';
+import WholeBody from './WholeBody';
+import OrganSystems from './OrganSystems';
+import { BeatingHeart, DEFAULT_BPM } from './BeatingHeart';
+import Lungs from './Lungs';
+import Brain from './Brain';
+import Digestion from './Digestion';
+import CrossSection from './CrossSection';
+import ScaleZoom from './ScaleZoom';
+import '../../App.css';
 
 interface Props {
   onBack: () => void;

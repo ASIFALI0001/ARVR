@@ -6,13 +6,13 @@ import {
   SolarSystem,
   MAX_TRUE_DISTANCE,
   MAX_VISUAL_DISTANCE,
-} from '../components/SolarSystem';
-import { Stars } from '../components/Stars';
-import { Controls } from '../components/Controls';
-import { CameraRig } from '../components/CameraRig';
-import { sim } from '../simStore';
-import { ModuleHeader } from '../components/ModuleHeader';
-import '../App.css';
+} from './SolarSystem';
+import { Stars } from './Stars';
+import { Controls } from './Controls';
+import { CameraRig } from './CameraRig';
+import { sim } from './simStore';
+import { ModuleHeader } from '../../../components/ModuleHeader';
+import '../../../App.css';
 
 const store = createXRStore();
 

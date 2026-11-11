@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { getBodyDisplayRadius } from '../data/solarSystem';
+import { getBodyDisplayRadius } from './solarSystemData';
 import { getBodyWorldPosition } from './bodyRegistry';
 
 interface CameraRigProps {

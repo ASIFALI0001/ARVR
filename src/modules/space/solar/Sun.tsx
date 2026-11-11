@@ -2,8 +2,8 @@ import { useRef, useState, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useTexture, Text, Html, Billboard } from '@react-three/drei';
 import * as THREE from 'three';
-import { SUN, SECONDS_PER_YEAR_AT_1X } from '../data/solarSystem';
-import { sim } from '../simStore';
+import { SUN, SECONDS_PER_YEAR_AT_1X } from './solarSystemData';
+import { sim } from './simStore';
 import { registerBody, unregisterBody } from './bodyRegistry';
 
 interface SunProps {

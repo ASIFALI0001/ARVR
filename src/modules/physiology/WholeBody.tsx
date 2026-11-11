@@ -1,7 +1,7 @@
 import { Suspense, useState } from 'react';
 import { OrbitControls, Html, Billboard, Text } from '@react-three/drei';
-import { HumanBodyModel, DEFAULT_LAYERS, type BodyLayers } from '../../components/biology/HumanBodyModel';
-import type { OrganDef } from '../../components/biology/bodyData';
+import { HumanBodyModel, DEFAULT_LAYERS, type BodyLayers } from './HumanBodyModel';
+import type { OrganDef } from './bodyData';
 
 const LAYER_INFO: { key: keyof BodyLayers; name: string; color: string }[] = [
   { key: 'skin', name: 'Skin', color: '#e8c4a0' },

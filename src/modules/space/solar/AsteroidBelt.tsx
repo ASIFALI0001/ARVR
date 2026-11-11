@@ -1,8 +1,8 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { ASTEROID_BELT, SECONDS_PER_YEAR_AT_1X } from '../data/solarSystem';
-import { sim } from '../simStore';
+import { ASTEROID_BELT, SECONDS_PER_YEAR_AT_1X } from './solarSystemData';
+import { sim } from './simStore';
 import { orbitalMeanMotionPerSecond } from './orbitalMath';
 
 interface AsteroidBeltProps {

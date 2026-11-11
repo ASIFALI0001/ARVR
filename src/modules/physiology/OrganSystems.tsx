@@ -1,7 +1,7 @@
 import { Suspense, useState } from 'react';
 import { OrbitControls, Html } from '@react-three/drei';
-import { HumanBodyModel, DEFAULT_LAYERS } from '../../components/biology/HumanBodyModel';
-import { ORGAN_SYSTEMS, type OrganSystemId } from '../../components/biology/bodyData';
+import { HumanBodyModel, DEFAULT_LAYERS } from './HumanBodyModel';
+import { ORGAN_SYSTEMS, type OrganSystemId } from './bodyData';
 
 const SYSTEM_COLORS: Record<OrganSystemId, string> = {
   circulatory: '#d62828',

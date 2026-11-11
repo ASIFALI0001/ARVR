@@ -2,15 +2,15 @@ import { useRef, useState, useMemo, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useTexture, Text, Html, Billboard } from '@react-three/drei';
 import * as THREE from 'three';
-import type { BodyData } from '../data/solarSystem';
-import { sim } from '../simStore';
+import type { BodyData } from './solarSystemData';
+import { sim } from './simStore';
 import {
   orbitalPosition,
   orbitalMeanMotionPerSecond,
   rotationSpeedPerSecond,
   deterministicPhase,
 } from './orbitalMath';
-import { SECONDS_PER_YEAR_AT_1X } from '../data/solarSystem';
+import { SECONDS_PER_YEAR_AT_1X } from './solarSystemData';
 import { Moon } from './Moon';
 import { registerBody, unregisterBody } from './bodyRegistry';
 
