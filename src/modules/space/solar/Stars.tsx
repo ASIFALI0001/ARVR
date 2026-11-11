@@ -1,63 +1,57 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
-import { useTexture } from '@react-three/drei';
+import { createRng } from '../../../three/random';
+import { textureUrl } from '../../../three/assets';
+import { useTextureSet } from '../../../three/textures';
+import { useDisposable } from '../../../three/dispose';
+import { useQuality } from '../../../three/quality';
 
-// A large inverted sphere with a Milky Way starfield texture, plus a
-// generated field of bright point stars for depth.
+const STARFIELD = { map: textureUrl('starfield.webp') };
+
+// A large inverted sphere with a Milky Way starfield texture, plus a field of
+// bright point stars for depth (count depends on the quality tier).
 export function Stars() {
-  const starTexture = useTexture('/textures/starfield.png');
-  starTexture.colorSpace = THREE.SRGBColorSpace;
-  starTexture.mapping = THREE.EquirectangularReflectionMapping;
+  const { map } = useTextureSet(STARFIELD, ['map']);
+  const { starCount } = useQuality();
 
   const pointGeometry = useMemo(() => {
+    const rng = createRng(7);
     const geometry = new THREE.BufferGeometry();
-    const starCount = 8000;
     const positions = new Float32Array(starCount * 3);
     const colors = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
-      const radius = 400 + Math.random() * 400;
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(2 * Math.random() - 1);
+      const radius = 400 + rng() * 400;
+      const theta = rng() * Math.PI * 2;
+      const phi = Math.acos(2 * rng() - 1);
       positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
       positions[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
       positions[i * 3 + 2] = radius * Math.cos(phi);
       // Slight colour variation: white, blue-white, yellow-white
-      const t = Math.random();
+      const t = rng();
       if (t < 0.7) {
-        colors[i * 3] = 1;
-        colors[i * 3 + 1] = 1;
-        colors[i * 3 + 2] = 1;
+        colors.set([1, 1, 1], i * 3);
       } else if (t < 0.85) {
-        colors[i * 3] = 0.7;
-        colors[i * 3 + 1] = 0.8;
-        colors[i * 3 + 2] = 1;
+        colors.set([0.7, 0.8, 1], i * 3);
       } else {
-        colors[i * 3] = 1;
-        colors[i * 3 + 1] = 0.95;
-        colors[i * 3 + 2] = 0.7;
+        colors.set([1, 0.95, 0.7], i * 3);
       }
     }
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     return geometry;
-  }, []);
+  }, [starCount]);
+  useDisposable(pointGeometry);
 
   return (
     <group>
       {/* Big sphere with the Milky Way background */}
       <mesh scale={[-1, 1, 1]}>
         <sphereGeometry args={[900, 64, 64]} />
-        <meshBasicMaterial map={starTexture} side={THREE.BackSide} depthWrite={false} />
+        <meshBasicMaterial map={map} side={THREE.BackSide} depthWrite={false} />
       </mesh>
       {/* Bright point stars */}
       <points geometry={pointGeometry}>
-        <pointsMaterial
-          vertexColors
-          size={1.2}
-          sizeAttenuation
-          transparent
-          depthWrite={false}
-        />
+        <pointsMaterial vertexColors size={1.2} sizeAttenuation transparent depthWrite={false} />
       </points>
     </group>
   );

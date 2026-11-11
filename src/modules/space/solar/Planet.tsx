@@ -1,6 +1,6 @@
 import { useRef, useState, useMemo, useEffect } from 'react';
-import { useFrame } from '@react-three/fiber';
-import { useTexture, Text, Html, Billboard } from '@react-three/drei';
+import { useFrame, type ThreeEvent } from '@react-three/fiber';
+import { Billboard } from '@react-three/drei';
 import * as THREE from 'three';
 import type { BodyData } from './solarSystemData';
 import { sim } from './simStore';
@@ -13,6 +13,11 @@ import {
 import { SECONDS_PER_YEAR_AT_1X } from './solarSystemData';
 import { Moon } from './Moon';
 import { registerBody, unregisterBody } from './bodyRegistry';
+import { Text3D } from '../../../three/Text3D';
+import { textureUrl } from '../../../three/assets';
+import { useTextureSet } from '../../../three/textures';
+import { useQuality } from '../../../three/quality';
+import { haptic, isTap } from '../../../three/interaction';
 
 interface PlanetProps {
   data: BodyData;
@@ -20,8 +25,9 @@ interface PlanetProps {
   showLabels: boolean;
   selected: boolean;
   onSelect: (id: string) => void;
-  onFlyTo: () => void;
 }
+
+type PlanetTextureKey = 'map' | 'bumpMap' | 'clouds' | 'ring';
 
 export function Planet({
   data,
@@ -29,7 +35,6 @@ export function Planet({
   showLabels,
   selected,
   onSelect,
-  onFlyTo,
 }: PlanetProps) {
   const orbitRef = useRef<THREE.Group>(null);
   const meshRef = useRef<THREE.Mesh>(null);
@@ -38,17 +43,17 @@ export function Planet({
   // load (better for teachers, and it keeps demo screenshots reproducible).
   const meanAnomalyRef = useRef<number>(deterministicPhase(data.id));
   const [hovered, setHovered] = useState(false);
+  const { sphereSegments } = useQuality();
 
-  // Load textures.
-  const texture = useTexture(`/textures/${data.texture}`);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
-  const bumpMap = data.bumpMap ? useTexture(`/textures/${data.bumpMap}`) : null;
-  const cloudsTexture = data.hasClouds
-    ? useTexture('/textures/earth_clouds.jpg')
-    : null;
-  if (cloudsTexture) cloudsTexture.colorSpace = THREE.SRGBColorSpace;
-  const ringTexture = data.rings ? useTexture(`/textures/${data.rings.texture}`) : null;
+  // Load all of this planet's textures in one call (keys depend only on the data).
+  const urls = useMemo(() => {
+    const set: Partial<Record<PlanetTextureKey, string>> = { map: textureUrl(data.texture) };
+    if (data.bumpMap) set.bumpMap = textureUrl(data.bumpMap);
+    if (data.hasClouds) set.clouds = textureUrl('earth_clouds.webp');
+    if (data.rings) set.ring = textureUrl(data.rings.texture);
+    return set as Record<PlanetTextureKey, string>;
+  }, [data]);
+  const textures = useTextureSet(urls, ['map', 'clouds', 'ring'], 8);
 
   const radius = scaleMode === 'true' ? data.trueRadius : data.visualRadius;
   const semiMajor = scaleMode === 'true' ? data.trueDistance : data.visualDistance;
@@ -89,6 +94,13 @@ export function Planet({
 
   const tiltRad = (data.axialTilt * Math.PI) / 180;
 
+  const handleClick = (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation();
+    if (!isTap(e)) return; // the finger was rotating the camera, not tapping
+    haptic();
+    onSelect(data.id);
+  };
+
   return (
     <group ref={orbitRef}>
       <group rotation={[tiltRad, 0, 0]}>
@@ -103,17 +115,13 @@ export function Planet({
             setHovered(false);
             document.body.style.cursor = 'auto';
           }}
-          onClick={(e) => {
-            e.stopPropagation();
-            onSelect(data.id);
-          }}
+          onClick={handleClick}
         >
-          <sphereGeometry args={[radius, 64, 64]} />
+          <sphereGeometry args={[radius, sphereSegments, sphereSegments]} />
           <meshStandardMaterial
-            map={texture}
-            bumpMap={bumpMap || undefined}
+            map={textures.map}
+            bumpMap={textures.bumpMap}
             bumpScale={data.bumpScale || 0.04}
-            color={hovered ? '#ffffff' : '#ffffff'}
             emissive={data.emissive ? data.color : '#000000'}
             emissiveIntensity={data.emissive ? 1 : 0}
             roughness={data.type === 'dwarf' || data.id === 'mercury' || data.id === 'mars' ? 1 : 0.7}
@@ -122,11 +130,11 @@ export function Planet({
         </mesh>
 
         {/* Earth cloud layer */}
-        {data.hasClouds && cloudsTexture && (
+        {textures.clouds && (
           <mesh ref={cloudsRef}>
             <sphereGeometry args={[radius * 1.015, 48, 48]} />
             <meshStandardMaterial
-              map={cloudsTexture}
+              map={textures.clouds}
               transparent
               opacity={0.55}
               depthWrite={false}
@@ -150,11 +158,11 @@ export function Planet({
         )}
 
         {/* Rings (Saturn, Uranus) */}
-        {data.rings && ringTexture && (
+        {data.rings && textures.ring && (
           <mesh rotation={[Math.PI / 2, 0, 0]}>
             <ringGeometry args={[radius * data.rings.inner, radius * data.rings.outer, 128]} />
             <meshStandardMaterial
-              map={ringTexture}
+              map={textures.ring}
               color="#ffffff"
               side={THREE.DoubleSide}
               transparent
@@ -174,14 +182,13 @@ export function Planet({
           scaleMode={scaleMode}
           selected={false}
           onSelect={onSelect}
-          onFlyTo={onFlyTo}
         />
       ))}
 
       {/* Label */}
       {(showLabels || hovered || selected) && (
         <Billboard position={[0, radius + 0.4, 0]}>
-          <Text
+          <Text3D
             fontSize={Math.max(0.32, radius * 0.45)}
             color={selected ? '#ffe08a' : '#ffffff'}
             anchorX="center"
@@ -190,8 +197,8 @@ export function Planet({
             outlineColor="#000000"
           >
             {data.name}
-          </Text>
-          <Text
+          </Text3D>
+          <Text3D
             position={[0, -0.05, 0]}
             fontSize={Math.max(0.16, radius * 0.22)}
             color="#9bb3ff"
@@ -201,84 +208,8 @@ export function Planet({
             outlineColor="#000000"
           >
             {data.type === 'dwarf' ? 'dwarf planet' : data.type}
-          </Text>
+          </Text3D>
         </Billboard>
-      )}
-
-      {/* Info popup */}
-      {selected && (
-        <Html
-          position={[0, radius + 1.2, 0]}
-          center
-          occlude={false}
-          zIndexRange={[10, 0]}
-        >
-          <div
-            style={{
-              background: 'rgba(8, 12, 28, 0.94)',
-              color: 'white',
-              padding: '16px 18px',
-              borderRadius: '12px',
-              width: '260px',
-              fontFamily: 'Inter, Arial, sans-serif',
-              border: '1px solid #5b9eff',
-              boxShadow: '0 0 24px rgba(74, 158, 255, 0.4)',
-              pointerEvents: 'auto',
-            }}
-          >
-            <h3 style={{ margin: '0 0 4px 0', color: '#5b9eff', fontSize: '19px' }}>
-              {data.name}
-            </h3>
-            <div style={{ fontSize: '12px', color: '#9bb3ff', marginBottom: '10px', textTransform: 'capitalize' }}>
-              {data.type}
-              {data.type !== 'star' && (
-                <>
-                  {' · '}
-                  {data.semiMajorAxisAU.toFixed(2)} AU from Sun
-                  {' · '}
-                  {data.orbitalPeriodYears < 1
-                    ? `${(data.orbitalPeriodYears * 365.25).toFixed(0)} day year`
-                    : `${data.orbitalPeriodYears.toFixed(2)} year orbit`}
-                </>
-              )}
-            </div>
-            <p style={{ margin: '0 0 10px 0', fontSize: '13px', lineHeight: '1.5' }}>
-              {data.info}
-            </p>
-            <div style={{ fontSize: '11px', color: '#7fb0ff', fontWeight: 600, marginBottom: '4px' }}>
-              Key facts
-            </div>
-            <ul style={{ margin: '0 0 8px 0', paddingLeft: '18px', fontSize: '12px', lineHeight: '1.5' }}>
-              {data.facts.map((f, i) => (
-                <li key={i} style={{ marginBottom: '3px' }}>{f}</li>
-              ))}
-            </ul>
-            <button
-              onClick={onFlyTo}
-              style={{
-                width: '100%',
-                padding: '8px 0',
-                marginTop: 4,
-                fontSize: 13,
-                fontWeight: 700,
-                background: 'linear-gradient(135deg, #5b9eff 0%, #667eea 100%)',
-                color: 'white',
-                border: 'none',
-                borderRadius: 8,
-                cursor: 'pointer',
-                boxShadow: '0 2px 10px rgba(91, 158, 255, 0.4)',
-              }}
-            >
-              Fly camera here
-            </button>
-            <p
-              style={{ margin: '8px 0 0 0', fontSize: '11px', color: '#7a8db0', cursor: 'pointer', textAlign: 'right' }}
-              onClick={() => onSelect('__close__')}
-            >
-              Click empty space to close
-            </p>
-          </div>
-        </Html>
       )}
     </group>
   );

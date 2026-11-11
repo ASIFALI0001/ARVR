@@ -4,77 +4,88 @@ import * as THREE from 'three';
 import { ASTEROID_BELT, SECONDS_PER_YEAR_AT_1X } from './solarSystemData';
 import { sim } from './simStore';
 import { orbitalMeanMotionPerSecond } from './orbitalMath';
+import { createRng } from '../../../three/random';
+import { useQuality } from '../../../three/quality';
 
 interface AsteroidBeltProps {
   scaleMode: 'visual' | 'true';
 }
 
-// A ring of ~600 instanced asteroids between Mars and Jupiter.
-// We give each asteroid a slightly elliptical orbit at a random radius and
-// random orbital phase, then advance them at the Keplerian rate for their
-// (approximated circular) orbit. Period ≈ 4.5 years on average.
+interface Asteroid {
+  a: number;
+  b: number;
+  e: number;
+  phase0: number;
+  size: number;
+  tilt: number;
+  meanMotion: number;
+}
+
+// A ring of instanced asteroids between Mars and Jupiter (count depends on the
+// quality tier). Each asteroid gets a slightly elliptical orbit at a random
+// radius and phase (seeded, so the belt looks the same on every load) and moves
+// at the Keplerian rate for its orbit. Period ≈ 4.5 years on average.
 export function AsteroidBelt({ scaleMode }: AsteroidBeltProps) {
   const meshRef = useRef<THREE.InstancedMesh>(null);
-  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const { asteroidCount } = useQuality();
+  const frame = useRef({ dummy: new THREE.Object3D(), phases: new Float32Array(0), source: null as Asteroid[] | null });
 
   const { inner, outer } =
     scaleMode === 'true'
       ? { inner: ASTEROID_BELT.trueInner, outer: ASTEROID_BELT.trueOuter }
       : { inner: ASTEROID_BELT.visualInner, outer: ASTEROID_BELT.visualOuter };
 
-  // Generate stable per-asteroid parameters.
+  // Stable per-asteroid parameters.
   const asteroids = useMemo(() => {
-    const list: {
-      a: number;
-      e: number;
-      phase: number;
-      size: number;
-      tilt: number;
-      periodYears: number;
-    }[] = [];
-    // Spread the count out a bit more in true scale so the belt looks wide.
-    const count = ASTEROID_BELT.count;
-    for (let i = 0; i < count; i++) {
-      const a = inner + Math.random() * (outer - inner);
-      const e = Math.random() * 0.12;
-      const phase = Math.random() * Math.PI * 2;
-      const size = ASTEROID_BELT.minSize + Math.random() * (ASTEROID_BELT.maxSize - ASTEROID_BELT.minSize);
-      const tilt = (Math.random() - 0.5) * 0.25;
-      // Kepler's third law: T ∝ a^(3/2). Use AU-based period (a is in scene units;
-      // convert back to AU via AU_UNIT=8 for the period calc).
-      const aAU = a / 8;
-      const periodYears = Math.pow(aAU, 1.5);
-      list.push({ a, e, phase, size, tilt, periodYears });
+    const rng = createRng(2024);
+    const list: Asteroid[] = [];
+    for (let i = 0; i < asteroidCount; i++) {
+      const a = inner + rng() * (outer - inner);
+      const e = rng() * 0.12;
+      const phase0 = rng() * Math.PI * 2;
+      const size = ASTEROID_BELT.minSize + rng() * (ASTEROID_BELT.maxSize - ASTEROID_BELT.minSize);
+      const tilt = (rng() - 0.5) * 0.25;
+      // Kepler's third law: T ∝ a^(3/2), with a converted back to AU (AU_UNIT = 8).
+      const periodYears = Math.pow(a / 8, 1.5);
+      list.push({
+        a,
+        b: a * Math.sqrt(1 - e * e),
+        e,
+        phase0,
+        size,
+        tilt,
+        meanMotion: orbitalMeanMotionPerSecond(periodYears, SECONDS_PER_YEAR_AT_1X),
+      });
     }
     return list;
-    // Regenerate only when the scale changes (inner/outer change).
-  }, [inner, outer]);
+  }, [inner, outer, asteroidCount]);
 
   useFrame((_state, delta) => {
-    if (!meshRef.current) return;
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    const f = frame.current;
+    if (f.source !== asteroids) {
+      f.phases = Float32Array.from(asteroids, (ast) => ast.phase0);
+      f.source = asteroids;
+    }
+    const sizeScale = scaleMode === 'true' ? 1.4 : 1.0;
     for (let i = 0; i < asteroids.length; i++) {
       const ast = asteroids[i];
-      ast.phase += orbitalMeanMotionPerSecond(ast.periodYears, SECONDS_PER_YEAR_AT_1X) * sim.timeSpeed * delta;
-      const cosP = Math.cos(ast.phase);
-      const sinP = Math.sin(ast.phase);
-      const b = ast.a * Math.sqrt(1 - ast.e * ast.e);
+      const phase = (f.phases[i] += ast.meanMotion * sim.timeSpeed * delta);
       // Slight tilt for a 3D belt feel.
-      const x = ast.a * (cosP - ast.e);
-      const z = b * sinP;
-      const y = Math.sin(ast.phase * 2.0) * ast.tilt;
-      dummy.position.set(x, y, z);
-      const rot = ast.phase * 0.5;
-      dummy.rotation.set(rot * 0.3, rot, rot * 0.2);
-      const s = ast.size * (scaleMode === 'true' ? 1.4 : 1.0);
-      dummy.scale.setScalar(s);
-      dummy.updateMatrix();
-      meshRef.current.setMatrixAt(i, dummy.matrix);
+      f.dummy.position.set(ast.a * (Math.cos(phase) - ast.e), Math.sin(phase * 2.0) * ast.tilt, ast.b * Math.sin(phase));
+      const rot = phase * 0.5;
+      f.dummy.rotation.set(rot * 0.3, rot, rot * 0.2);
+      f.dummy.scale.setScalar(ast.size * sizeScale);
+      f.dummy.updateMatrix();
+      mesh.setMatrixAt(i, f.dummy.matrix);
     }
-    meshRef.current.instanceMatrix.needsUpdate = true;
+    mesh.instanceMatrix.needsUpdate = true;
   });
 
   return (
     <instancedMesh
+      key={asteroids.length}
       ref={meshRef}
       args={[undefined, undefined, asteroids.length]}
       frustumCulled={false}

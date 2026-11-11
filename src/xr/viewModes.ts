@@ -1,0 +1,59 @@
+import type { DeviceCapabilities } from './capabilities';
+
+export type ViewMode = '3d' | 'magic' | 'ar-place' | 'ar-marker' | 'cardboard';
+
+export interface ViewModeInfo {
+  id: ViewMode;
+  name: string;
+  short: string;
+  description: string;
+}
+
+export const VIEW_MODES: readonly ViewModeInfo[] = [
+  { id: '3d', name: '3D', short: '3D', description: 'One finger rotates. Two fingers pinch to zoom and move.' },
+  { id: 'magic', name: 'Motion (Magic Window)', short: 'Motion', description: 'Move your phone to look around — VR without a headset.' },
+  { id: 'ar-place', name: 'AR — Place in Room', short: 'AR Room', description: 'Put the model on your floor or table, then walk around it.' },
+  { id: 'ar-marker', name: 'AR — Marker', short: 'AR Marker', description: 'Point the camera at a printed picture and the model appears on it.' },
+  { id: 'cardboard', name: 'VR (Cardboard)', short: 'VR', description: 'Split screen for a cardboard viewer. Look at things to select them.' },
+];
+
+/** Modes built so far. This list grows phase by phase (see PHASES.md). */
+export const IMPLEMENTED_MODES: readonly ViewMode[] = ['3d'];
+
+export interface ModeAvailability {
+  available: boolean;
+  /** One-line reason when not available. */
+  reason?: string;
+  status: 'ok' | 'soon' | 'unsupported' | 'checking';
+}
+
+export function modeAvailability(mode: ViewMode, caps: DeviceCapabilities): ModeAvailability {
+  let reason: string | undefined;
+  let checking = false;
+  switch (mode) {
+    case 'magic':
+    case 'cardboard':
+      if (!caps.secure) reason = 'Needs a secure (https://) link.';
+      else if (!caps.gyro) reason = 'Needs a phone with a motion sensor.';
+      break;
+    case 'ar-place':
+      if (caps.isIOS) reason = 'iPhone has no WebXR AR yet — use AR — Marker instead.';
+      else if (!caps.ready) checking = true;
+      else if (!caps.webxrAR) reason = 'Needs an Android phone with Chrome and Google Play Services for AR.';
+      break;
+    case 'ar-marker':
+      if (!caps.secure) reason = 'Needs a secure (https://) link.';
+      else if (!caps.camera) reason = 'Needs a camera.';
+      break;
+    default:
+      break;
+  }
+  if (reason) return { available: false, reason, status: 'unsupported' };
+  if (checking) return { available: false, reason: 'Checking this phone…', status: 'checking' };
+  if (!IMPLEMENTED_MODES.includes(mode)) return { available: false, reason: 'Coming soon', status: 'soon' };
+  return { available: true, status: 'ok' };
+}
+
+export function parseViewMode(value: string | null): ViewMode {
+  return VIEW_MODES.some((m) => m.id === value) ? (value as ViewMode) : '3d';
+}

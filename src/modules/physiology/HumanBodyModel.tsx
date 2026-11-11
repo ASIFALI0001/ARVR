@@ -1,30 +1,16 @@
 import { useMemo } from 'react';
+import { Line } from '@react-three/drei';
+import type { ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
-import { ORGANS, type OrganSystemId, type OrganDef } from './bodyData';
-
-export interface BodyLayers {
-  skin: boolean;
-  muscle: boolean;
-  skeleton: boolean;
-  organs: boolean;
-  nerves: boolean;
-  bloodVessels: boolean;
-}
-
-export const DEFAULT_LAYERS: BodyLayers = {
-  skin: true,
-  muscle: false,
-  skeleton: false,
-  organs: true,
-  nerves: false,
-  bloodVessels: false,
-};
+import { ORGANS, type BodyLayers, type OrganSystemId, type OrganDef } from './bodyData';
+import { haptic, isTap } from '../../three/interaction';
+import { useDisposable } from '../../three/dispose';
 
 interface HumanBodyModelProps {
   layers: BodyLayers;
   // If set, organs belonging to this system are full colour; others are dimmed.
   highlightSystem?: OrganSystemId | null;
-  // Opacity of the skin layer (default 0.25) — set higher for opaque skin.
+  // Opacity of the skin layer (default 0.22) — set higher for opaque skin.
   skinOpacity?: number;
   // Whether to register click handlers on organs.
   onOrganClick?: (organ: OrganDef) => void;
@@ -155,10 +141,8 @@ function MuscleLayer() {
 // ---------- Skeleton ----------
 
 function SkeletonLayer() {
-  const boneMat = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: '#e8e8e0', roughness: 0.6 }),
-    [],
-  );
+  const boneMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#e8e8e0', roughness: 0.6 }), []);
+  useDisposable(boneMat);
   return (
     <group>
       {/* Skull */}
@@ -220,20 +204,15 @@ function OrgansLayer({
 }) {
   return (
     <group>
-      {ORGANS.map((o) => {
-        const isHighlighted = highlightSystem === null || o.system === highlightSystem;
-        const dimmed = !isHighlighted;
-        const isSelected = selectedOrganId === o.id;
-        return (
-          <OrganMesh
-            key={o.id}
-            organ={o}
-            dimmed={dimmed}
-            selected={isSelected}
-            onClick={onOrganClick}
-          />
-        );
-      })}
+      {ORGANS.map((o) => (
+        <OrganMesh
+          key={o.id}
+          organ={o}
+          dimmed={highlightSystem !== null && o.system !== highlightSystem}
+          selected={selectedOrganId === o.id}
+          onClick={onOrganClick}
+        />
+      ))}
     </group>
   );
 }
@@ -256,16 +235,18 @@ function OrganMesh({
 
   const common = {
     position: organ.position as [number, number, number],
-    onPointerOver: (e: any) => {
+    onPointerOver: (e: ThreeEvent<PointerEvent>) => {
       e.stopPropagation();
-      if (!dimmed) document.body.style.cursor = 'pointer';
+      if (!dimmed && onClick) document.body.style.cursor = 'pointer';
     },
     onPointerOut: () => {
       document.body.style.cursor = 'auto';
     },
-    onClick: (e: any) => {
+    onClick: (e: ThreeEvent<MouseEvent>) => {
       e.stopPropagation();
-      if (onClick && !dimmed) onClick(organ);
+      if (!onClick || dimmed || !isTap(e)) return;
+      haptic();
+      onClick(organ);
     },
   };
 
@@ -318,55 +299,21 @@ function OrganMesh({
 }
 
 // ---------- Nerves (yellow lines from brain/spine to limbs) ----------
+// Drawn with drei <Line> (thick lines; plain WebGL lines are 1px on phones).
+
+type Pt = [number, number, number];
+
+const SPINE_NERVE: Pt[] = [[0, 4.2, 0], [0, 3.0, -0.3], ...Array.from({ length: 10 }, (_, i): Pt => [0, 3.0 - i * 0.45, -0.3])];
+const LIMB_NERVES: Pt[][] = [-1, 1].flatMap((side): Pt[][] => [
+  [[0, 2.6, -0.2], [side * 1.0, 2.4, 0], [side * 1.3, 1.0, 0], [side * 1.5, 0.2, 0]],
+  [[0, -0.5, -0.3], [side * 0.4, -1.6, 0], [side * 0.4, -3.6, 0]],
+]);
 
 function NervesLayer() {
-  const nerveColor = '#ffd700';
-  const points = useMemo(() => {
-    const pts: THREE.Vector3[] = [];
-    // Brain → spine
-    pts.push(new THREE.Vector3(0, 4.2, 0), new THREE.Vector3(0, 3.0, -0.3));
-    // Spine down
-    for (let i = 0; i < 10; i++) {
-      pts.push(new THREE.Vector3(0, 3.0 - i * 0.45, -0.3));
-    }
-    return pts;
-  }, []);
-  const spineGeom = useMemo(() => new THREE.BufferGeometry().setFromPoints(points), [points]);
-
-  // Arm nerves
-  const armNerves = useMemo(() => {
-    const lines: THREE.Vector3[][] = [];
-    for (const side of [-1, 1]) {
-      lines.push([
-        new THREE.Vector3(0, 2.6, -0.2),
-        new THREE.Vector3(side * 1.0, 2.4, 0),
-        new THREE.Vector3(side * 1.3, 1.0, 0),
-        new THREE.Vector3(side * 1.5, 0.2, 0),
-      ]);
-    }
-    return lines;
-  }, []);
-  // Leg nerves
-  const legNerves = useMemo(() => {
-    const lines: THREE.Vector3[][] = [];
-    for (const side of [-1, 1]) {
-      lines.push([
-        new THREE.Vector3(0, -0.5, -0.3),
-        new THREE.Vector3(side * 0.4, -1.6, 0),
-        new THREE.Vector3(side * 0.4, -3.6, 0),
-      ]);
-    }
-    return lines;
-  }, []);
-
   return (
     <group>
-      <primitive object={new THREE.Line(spineGeom, new THREE.LineBasicMaterial({ color: nerveColor, linewidth: 2 }))} />
-      {[...armNerves, ...legNerves].map((line, i) => (
-        <primitive
-          key={i}
-          object={new THREE.Line(new THREE.BufferGeometry().setFromPoints(line), new THREE.LineBasicMaterial({ color: nerveColor, linewidth: 2 }))}
-        />
+      {[SPINE_NERVE, ...LIMB_NERVES].map((points, i) => (
+        <Line key={i} points={points} color="#ffd700" lineWidth={3} />
       ))}
       {/* Brain glow */}
       <mesh position={[0, 4.2, 0]} scale={[0.7, 0.6, 0.7]}>
@@ -379,41 +326,25 @@ function NervesLayer() {
 
 // ---------- Blood vessels (arteries red + veins blue) ----------
 
+// Arteries (red) from the heart outward; veins (blue) run parallel, slightly offset.
+const ARTERIES: Pt[][] = [
+  // Aorta up
+  [[-0.3, 1.9, 0.4], [0, 2.4, 0.4], [0, 3.0, 0.3]],
+  // To arms
+  ...[-1, 1].map((side): Pt[] => [[0, 2.4, 0.4], [side * 1.0, 2.2, 0.3], [side * 1.3, 1.0, 0.2], [side * 1.5, 0.2, 0.1]]),
+  // To legs
+  ...[-1, 1].map((side): Pt[] => [[-0.3, 1.9, 0.4], [side * 0.3, 0.5, 0.4], [side * 0.4, -1.6, 0.3], [side * 0.4, -3.6, 0.2]]),
+];
+const VEINS: Pt[][] = ARTERIES.map((line) => line.map(([x, y, z]): Pt => [x, y, z + 0.15]));
+
 function BloodVesselsLayer() {
-  // Arteries (red) from heart outward; veins (blue) returning.
-  const arteries = useMemo(() => {
-    const lines: THREE.Vector3[][] = [];
-    // Aorta up
-    lines.push([new THREE.Vector3(-0.3, 1.9, 0.4), new THREE.Vector3(0, 2.4, 0.4), new THREE.Vector3(0, 3.0, 0.3)]);
-    // To arms
-    for (const side of [-1, 1]) {
-      lines.push([new THREE.Vector3(0, 2.4, 0.4), new THREE.Vector3(side * 1.0, 2.2, 0.3), new THREE.Vector3(side * 1.3, 1.0, 0.2), new THREE.Vector3(side * 1.5, 0.2, 0.1)]);
-    }
-    // To legs
-    for (const side of [-1, 1]) {
-      lines.push([new THREE.Vector3(-0.3, 1.9, 0.4), new THREE.Vector3(side * 0.3, 0.5, 0.4), new THREE.Vector3(side * 0.4, -1.6, 0.3), new THREE.Vector3(side * 0.4, -3.6, 0.2)]);
-    }
-    return lines;
-  }, []);
-
-  const veins = useMemo(() => {
-    // Veins run parallel, slightly offset, in blue.
-    return arteries.map((line) => line.map((p) => new THREE.Vector3(p.x, p.y, p.z + 0.15)));
-  }, [arteries]);
-
   return (
     <group>
-      {arteries.map((line, i) => (
-        <primitive
-          key={`a-${i}`}
-          object={new THREE.Line(new THREE.BufferGeometry().setFromPoints(line), new THREE.LineBasicMaterial({ color: '#d62828', linewidth: 3 }))}
-        />
+      {ARTERIES.map((points, i) => (
+        <Line key={`a-${i}`} points={points} color="#d62828" lineWidth={4} />
       ))}
-      {veins.map((line, i) => (
-        <primitive
-          key={`v-${i}`}
-          object={new THREE.Line(new THREE.BufferGeometry().setFromPoints(line), new THREE.LineBasicMaterial({ color: '#1d3557', linewidth: 3 }))}
-        />
+      {VEINS.map((points, i) => (
+        <Line key={`v-${i}`} points={points} color="#3a6ea5" lineWidth={4} />
       ))}
     </group>
   );

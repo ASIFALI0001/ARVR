@@ -346,3 +346,22 @@ export function getOrgansBySystem(system: OrganSystemId): OrganDef[] {
 export function getOrganById(id: string): OrganDef | undefined {
   return ORGANS.find((o) => o.id === id);
 }
+
+// Layers of the Whole Body view (moved here from HumanBodyModel.tsx).
+export interface BodyLayers {
+  skin: boolean;
+  muscle: boolean;
+  skeleton: boolean;
+  organs: boolean;
+  nerves: boolean;
+  bloodVessels: boolean;
+}
+
+export const DEFAULT_LAYERS: BodyLayers = {
+  skin: true,
+  muscle: false,
+  skeleton: false,
+  organs: true,
+  nerves: false,
+  bloodVessels: false,
+};

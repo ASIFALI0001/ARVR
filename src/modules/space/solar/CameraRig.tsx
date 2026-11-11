@@ -24,10 +24,11 @@ export function CameraRig({ selectedId, scaleMode, flyToken, resetToken }: Camer
   const flyingRef = useRef(false);
   const resettingRef = useRef(false);
   const lastSelectedRef = useRef<string | null>(null);
-  const lastBodyPos = useRef<THREE.Vector3 | null>(null);
+  const hasLastBodyPos = useRef(false);
 
   // Scratch vectors (avoid per-frame allocations).
   const bodyPos = useRef(new THREE.Vector3());
+  const lastBodyPos = useRef(new THREE.Vector3());
   const desiredTarget = useRef(new THREE.Vector3());
   const desiredCamPos = useRef(new THREE.Vector3());
   const dir = useRef(new THREE.Vector3());
@@ -41,7 +42,7 @@ export function CameraRig({ selectedId, scaleMode, flyToken, resetToken }: Camer
     }
     if (!selectedId) {
       flyingRef.current = false;
-      lastBodyPos.current = null;
+      hasLastBodyPos.current = false;
     }
     lastSelectedRef.current = selectedId;
   }, [selectedId]);
@@ -59,9 +60,8 @@ export function CameraRig({ selectedId, scaleMode, flyToken, resetToken }: Camer
     if (resetToken > 0) {
       resettingRef.current = true;
       flyingRef.current = false;
-      lastBodyPos.current = null;
+      hasLastBodyPos.current = false;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resetToken]);
 
   useFrame((state) => {
@@ -85,7 +85,7 @@ export function CameraRig({ selectedId, scaleMode, flyToken, resetToken }: Camer
     if (!selectedId) {
       // Nothing to follow; leave the camera where it is so the user can
       // freely orbit/zoom/pan around the scene.
-      lastBodyPos.current = null;
+      hasLastBodyPos.current = false;
       return;
     }
 
@@ -111,7 +111,8 @@ export function CameraRig({ selectedId, scaleMode, flyToken, resetToken }: Camer
       oc.update();
 
       // Snap the "last body position" so the follow handover is seamless.
-      lastBodyPos.current = bodyPos.current.clone();
+      lastBodyPos.current.copy(bodyPos.current);
+      hasLastBodyPos.current = true;
 
       // Stop flying once we are close enough; switch to follow mode.
       if (camera.position.distanceTo(desiredCamPos.current) < distance * 0.08) {
@@ -120,7 +121,7 @@ export function CameraRig({ selectedId, scaleMode, flyToken, resetToken }: Camer
     } else {
       // Follow mode: track the body's movement so it stays framed. The user
       // can still orbit, zoom, and pan; we only apply the body's delta.
-      if (lastBodyPos.current) {
+      if (hasLastBodyPos.current) {
         delta.current.copy(bodyPos.current).sub(lastBodyPos.current);
         if (delta.current.lengthSq() > 0) {
           oc.target.add(delta.current);
@@ -128,7 +129,8 @@ export function CameraRig({ selectedId, scaleMode, flyToken, resetToken }: Camer
           oc.update();
         }
       }
-      lastBodyPos.current = bodyPos.current.clone();
+      lastBodyPos.current.copy(bodyPos.current);
+      hasLastBodyPos.current = true;
     }
   });
 

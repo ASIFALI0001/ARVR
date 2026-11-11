@@ -1,11 +1,14 @@
-import { Suspense, useMemo, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { OrbitControls, Html, Billboard, Text } from '@react-three/drei';
+import { OrbitControls, Billboard, Line } from '@react-three/drei';
 import * as THREE from 'three';
+import { Text3D } from '../../three/Text3D';
+import { BottomSheet } from '../../ui/BottomSheet';
+import { Button, Slider } from '../../ui/controls';
 
-export type ScaleLevel = 'body' | 'organ' | 'tissue' | 'cell' | 'dna';
+type ScaleLevel = 'body' | 'organ' | 'tissue' | 'cell' | 'dna';
 
-export const SCALE_LEVELS: { id: ScaleLevel; name: string; sizeLabel: string; description: string; facts: string[] }[] = [
+const SCALE_LEVELS: { id: ScaleLevel; name: string; sizeLabel: string; description: string; facts: string[] }[] = [
   {
     id: 'body',
     name: 'Whole Body',
@@ -30,7 +33,7 @@ export const SCALE_LEVELS: { id: ScaleLevel; name: string; sizeLabel: string; de
   {
     id: 'cell',
     name: 'Cell (muscle cell)',
-    sizeLabel: '~0.02 mm (20 μm)',
+    sizeLabel: '~0.02 mm (20 µm)',
     description: 'The cell is the basic unit of life. Every cell has a membrane, cytoplasm, and a nucleus that contains DNA. Muscle cells are long and striped.',
     facts: ['Basic unit of life', 'Has a nucleus with DNA', 'Cytoplasm + membrane', 'Muscle cells are long and striped'],
   },
@@ -48,7 +51,7 @@ export const SCALE_LEVELS: { id: ScaleLevel; name: string; sizeLabel: string; de
 function BodyLevel() {
   return (
     <group>
-      <mesh position={[0, 0, 0]}>
+      <mesh>
         <sphereGeometry args={[0.7, 24, 24]} />
         <meshStandardMaterial color="#e8c4a0" roughness={0.7} />
       </mesh>
@@ -63,7 +66,7 @@ function BodyLevel() {
         </mesh>
       ))}
       {[-1, 1].map((side) => (
-        <mesh key={side} position={[side * 0.45, -3.4, 0]}>
+        <mesh key={`l${side}`} position={[side * 0.45, -3.4, 0]}>
           <capsuleGeometry args={[0.25, 1.8, 8, 12]} />
           <meshStandardMaterial color="#e8c4a0" roughness={0.7} />
         </mesh>
@@ -120,7 +123,7 @@ function TissueLevel() {
   return (
     <group ref={ref}>
       {Array.from({ length: 8 }).map((_, i) => (
-        <mesh key={i} position={[0, (i - 4) * 0.4, 0]} rotation={[0, 0, 0]}>
+        <mesh key={i} position={[0, (i - 4) * 0.4, 0]}>
           <capsuleGeometry args={[0.08, 3.0, 8, 12]} />
           <meshStandardMaterial color="#c84545" roughness={0.7} />
         </mesh>
@@ -185,70 +188,48 @@ function CellLevel() {
 
 // ---------- DNA level: a double helix ----------
 
+const BASE_COLORS = ['#ef476f', '#ffd166', '#06d6a0', '#118ab2']; // A, T, G, C
+
 function DnaLevel() {
   const ref = useRef<THREE.Group>(null);
   useFrame((_, delta) => {
     if (ref.current) ref.current.rotation.y += delta * 0.4;
   });
-  // Two helical strands (backbones) + rungs (base pairs)
-  const helixPts1 = useMemo(() => {
-    const pts: THREE.Vector3[] = [];
-    for (let i = 0; i <= 100; i++) {
-      const t = (i / 100) * Math.PI * 6;
-      pts.push(new THREE.Vector3(Math.cos(t) * 1.0, (i / 100) * 4 - 2, Math.sin(t) * 1.0));
-    }
-    return pts;
-  }, []);
-  const helixPts2 = useMemo(() => {
-    const pts: THREE.Vector3[] = [];
-    for (let i = 0; i <= 100; i++) {
-      const t = (i / 100) * Math.PI * 6 + Math.PI; // offset by half a turn
-      pts.push(new THREE.Vector3(Math.cos(t) * 1.0, (i / 100) * 4 - 2, Math.sin(t) * 1.0));
-    }
-    return pts;
-  }, []);
 
-  const baseColors = ['#ef476f', '#ffd166', '#06d6a0', '#118ab2']; // A, T, G, C
+  // Two helical strands (backbones) + rungs (base pairs).
+  const { strand1, strand2, rungs, rungColors, mids } = useMemo(() => {
+    const helix = (offset: number) =>
+      Array.from({ length: 101 }, (_, i): [number, number, number] => {
+        const t = (i / 100) * Math.PI * 6 + offset;
+        return [Math.cos(t), (i / 100) * 4 - 2, Math.sin(t)];
+      });
+    const rungPoints: [number, number, number][] = [];
+    const colors: [number, number, number][] = [];
+    const centres: { pos: [number, number, number]; color: string }[] = [];
+    for (let i = 0; i < 20; i++) {
+      const t = (i / 20) * Math.PI * 6;
+      const y = (i / 20) * 4 - 2;
+      const color = BASE_COLORS[i % 4];
+      const c = new THREE.Color(color);
+      rungPoints.push([Math.cos(t), y, Math.sin(t)], [Math.cos(t + Math.PI), y, Math.sin(t + Math.PI)]);
+      colors.push([c.r, c.g, c.b], [c.r, c.g, c.b]);
+      centres.push({ pos: [0, y, 0], color });
+    }
+    return { strand1: helix(0), strand2: helix(Math.PI), rungs: rungPoints, rungColors: colors, mids: centres };
+  }, []);
 
   return (
     <group ref={ref}>
-      {/* Strand 1 (red) */}
-      <primitive
-        object={new THREE.Line(
-          new THREE.BufferGeometry().setFromPoints(helixPts1),
-          new THREE.LineBasicMaterial({ color: '#ff5a5a', linewidth: 3 }),
-        )}
-      />
-      {/* Strand 2 (blue) */}
-      <primitive
-        object={new THREE.Line(
-          new THREE.BufferGeometry().setFromPoints(helixPts2),
-          new THREE.LineBasicMaterial({ color: '#5a8aff', linewidth: 3 }),
-        )}
-      />
-      {/* Base-pair rungs */}
-      {Array.from({ length: 20 }).map((_, i) => {
-        const t = (i / 20) * Math.PI * 6;
-        const y = (i / 20) * 4 - 2;
-        const p1 = new THREE.Vector3(Math.cos(t) * 1.0, y, Math.sin(t) * 1.0);
-        const p2 = new THREE.Vector3(Math.cos(t + Math.PI) * 1.0, y, Math.sin(t + Math.PI) * 1.0);
-        const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
-        const color = baseColors[i % 4];
-        return (
-          <group key={i}>
-            <primitive
-              object={new THREE.Line(
-                new THREE.BufferGeometry().setFromPoints([p1, p2]),
-                new THREE.LineBasicMaterial({ color, linewidth: 2 }),
-              )}
-            />
-            <mesh position={mid.toArray() as [number, number, number]}>
-              <sphereGeometry args={[0.08, 12, 12]} />
-              <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.3} roughness={0.4} />
-            </mesh>
-          </group>
-        );
-      })}
+      <Line points={strand1} color="#ff5a5a" lineWidth={4} />
+      <Line points={strand2} color="#5a8aff" lineWidth={4} />
+      {/* All base-pair rungs in one draw call */}
+      <Line points={rungs} vertexColors={rungColors} segments lineWidth={3} />
+      {mids.map((m, i) => (
+        <mesh key={i} position={m.pos}>
+          <sphereGeometry args={[0.08, 12, 12]} />
+          <meshStandardMaterial color={m.color} emissive={m.color} emissiveIntensity={0.3} roughness={0.4} />
+        </mesh>
+      ))}
     </group>
   );
 }
@@ -264,101 +245,47 @@ function LevelRender({ level }: { level: ScaleLevel }) {
   }
 }
 
-interface ScaleZoomProps {
-  levelIndex: number;
-  setLevelIndex: (n: number) => void;
-}
-
-export default function ScaleZoom({ levelIndex, setLevelIndex }: ScaleZoomProps) {
+/** 3D: body → organ → tissue → cell → DNA. */
+export default function ScaleZoom({ levelIndex }: { levelIndex: number }) {
   const level = SCALE_LEVELS[levelIndex];
-
   return (
     <group>
-      <Suspense fallback={null}>
-        <ambientLight intensity={0.5} />
-        <directionalLight position={[3, 5, 4]} intensity={0.8} />
-        <LevelRender level={level.id} />
-        <OrbitControls
-          enablePan
-          enableZoom
-          enableRotate
-          minDistance={2}
-          maxDistance={30}
-          target={[0, 0, 0]}
-          makeDefault
-        />
-      </Suspense>
-
+      <ambientLight intensity={0.5} />
+      <directionalLight position={[3, 5, 4]} intensity={0.8} />
+      <LevelRender level={level.id} />
+      <OrbitControls enablePan enableZoom enableRotate minDistance={2} maxDistance={30} target={[0, 0, 0]} makeDefault regress />
       {/* Scale indicator label */}
       <Billboard position={[0, 3.0, 0]}>
-        <Text fontSize={0.3} color="#ffe08a" anchorX="center" anchorY="bottom" outlineWidth={0.02} outlineColor="#000000">
+        <Text3D fontSize={0.3} color="#ffe08a" anchorX="center" anchorY="bottom" outlineWidth={0.02} outlineColor="#000000">
           {level.name} ({level.sizeLabel})
-        </Text>
+        </Text3D>
       </Billboard>
-
-      {/* Info panel */}
-      <Html position={[0, 0, 0]} center transform={false} style={{ pointerEvents: 'none' }}>
-        <div
-          style={{
-            position: 'absolute',
-            bottom: 16,
-            left: 16,
-            zIndex: 1000,
-            pointerEvents: 'auto',
-            width: 340,
-            background: 'rgba(20, 8, 24, 0.92)',
-            color: 'white',
-            padding: '16px 18px',
-            borderRadius: 12,
-            border: '1px solid rgba(157, 78, 221, 0.5)',
-            fontFamily: 'Inter, "Segoe UI", Arial, sans-serif',
-            backdropFilter: 'blur(8px)',
-            WebkitBackdropFilter: 'blur(8px)',
-          }}
-        >
-          <div style={{ fontSize: 12, color: '#9d4edd', fontWeight: 700, marginBottom: 6, letterSpacing: 1 }}>
-            SCALE ZOOM
-          </div>
-          <h3 style={{ margin: '0 0 4px 0', fontSize: 20, fontWeight: 700, color: '#ffe08a' }}>
-            {levelIndex + 1}. {level.name}
-          </h3>
-          <div style={{ fontSize: 12, color: '#9bb3ff', marginBottom: 8 }}>Size: {level.sizeLabel}</div>
-          <p style={{ margin: '0 0 10px 0', fontSize: 13, lineHeight: 1.5, color: '#dfe8ff' }}>{level.description}</p>
-          <ul style={{ margin: '0 0 12px 0', paddingLeft: '18px', fontSize: 12.5, lineHeight: 1.5, color: '#c5d3f0' }}>
-            {level.facts.map((f, i) => (
-              <li key={i} style={{ marginBottom: 3 }}>{f}</li>
-            ))}
-          </ul>
-          <input
-            type="range"
-            min={0}
-            max={SCALE_LEVELS.length - 1}
-            step={1}
-            value={levelIndex}
-            onChange={(e) => setLevelIndex(parseInt(e.target.value))}
-            style={{ width: '100%', accentColor: '#9d4edd', marginBottom: 8 }}
-          />
-          <div style={{ display: 'flex', gap: 4 }}>
-            <button
-              onClick={() => setLevelIndex(Math.max(0, levelIndex - 1))}
-              disabled={levelIndex === 0}
-              style={{ flex: 1, padding: '6px 0', fontSize: 12, fontWeight: 600, border: '1px solid rgba(91,158,255,0.4)', borderRadius: 5, cursor: levelIndex === 0 ? 'not-allowed' : 'pointer', background: 'transparent', color: levelIndex === 0 ? '#5a6a8a' : '#cfe0ff', opacity: levelIndex === 0 ? 0.5 : 1, fontFamily: 'inherit' }}
-            >
-              ← Zoom out
-            </button>
-            <button
-              onClick={() => setLevelIndex(Math.min(SCALE_LEVELS.length - 1, levelIndex + 1))}
-              disabled={levelIndex === SCALE_LEVELS.length - 1}
-              style={{ flex: 1, padding: '6px 0', fontSize: 12, fontWeight: 600, border: '1px solid rgba(91,158,255,0.4)', borderRadius: 5, cursor: levelIndex === SCALE_LEVELS.length - 1 ? 'not-allowed' : 'pointer', background: 'transparent', color: levelIndex === SCALE_LEVELS.length - 1 ? '#5a6a8a' : '#cfe0ff', opacity: levelIndex === SCALE_LEVELS.length - 1 ? 0.5 : 1, fontFamily: 'inherit' }}
-            >
-              Zoom in →
-            </button>
-          </div>
-          <div style={{ fontSize: 11, color: '#9a7a9a', marginTop: 8, lineHeight: 1.4 }}>
-            From the whole body (~1.7 m) down to DNA (~2 nm) — a zoom of nearly a billion times!
-          </div>
-        </div>
-      </Html>
     </group>
+  );
+}
+
+export function ScaleZoomSheet({ levelIndex, setLevelIndex }: { levelIndex: number; setLevelIndex: (n: number) => void }) {
+  const level = SCALE_LEVELS[levelIndex];
+  return (
+    <BottomSheet title={`${levelIndex + 1}. ${level.name}`} subtitle={`Size: ${level.sizeLabel}`}>
+      <Slider label="Zoom level" value={levelIndex} min={0} max={SCALE_LEVELS.length - 1} onChange={setLevelIndex} format={(v) => `${v + 1} of ${SCALE_LEVELS.length}`} />
+      <div className="btn-row" style={{ margin: '4px 0 10px' }}>
+        <Button disabled={levelIndex === 0} onClick={() => setLevelIndex(Math.max(0, levelIndex - 1))}>
+          ← Zoom out
+        </Button>
+        <Button disabled={levelIndex === SCALE_LEVELS.length - 1} onClick={() => setLevelIndex(Math.min(SCALE_LEVELS.length - 1, levelIndex + 1))}>
+          Zoom in →
+        </Button>
+      </div>
+      <p>{level.description}</p>
+      <ul className="facts" style={{ marginTop: 8 }}>
+        {level.facts.map((fact) => (
+          <li key={fact}>{fact}</li>
+        ))}
+      </ul>
+      <p className="field__hint" style={{ marginTop: 8 }}>
+        From the whole body (~1.7 m) down to DNA (~2 nm) — a zoom of nearly a billion times!
+      </p>
+    </BottomSheet>
   );
 }

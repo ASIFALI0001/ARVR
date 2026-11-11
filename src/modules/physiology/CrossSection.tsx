@@ -1,65 +1,45 @@
-import { Suspense, useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useThree } from '@react-three/fiber';
-import { OrbitControls, Html, Billboard, Text } from '@react-three/drei';
+import { OrbitControls, Billboard } from '@react-three/drei';
 import * as THREE from 'three';
+import { Text3D } from '../../three/Text3D';
+import { BottomSheet } from '../../ui/BottomSheet';
+import { SegmentedControl, Slider } from '../../ui/controls';
 
-// We use Three.js clipping planes to "slice" the body. A single plane clips
-// everything below a given height (y), and we move the plane up/down with the
-// slider to reveal the cross-section at different levels.
-//
-// Because clipping planes are global, we create local clipping planes via
-// the renderer's `clippingPlanes` property on each material.
+// Three.js clipping planes "slice" the body. One plane clips everything on one
+// side of a given level; moving it with the slider reveals the cross-section.
+
+export type SliceAxis = 'y' | 'x' | 'z';
 
 interface CrossSectionProps {
-  sliceY: number; // height of the slice (0 = bottom, 1 = top)
-  axis: 'y' | 'x' | 'z';
+  sliceY: number; // position of the slice (0 = bottom, 1 = top)
+  axis: SliceAxis;
 }
 
 function CrossSectionScene({ sliceY, axis }: CrossSectionProps) {
-  const { gl } = useThree();
-  useMemo(() => {
-    gl.localClippingEnabled = true;
-  }, [gl]);
+  const get = useThree((state) => state.get);
+  useEffect(() => {
+    get().gl.localClippingEnabled = true;
+  }, [get]);
 
-  // The clipping plane moves based on the slider value.
-  // sliceY: 0 → clip everything above y = -5 (feet), so nothing shows above.
-  // sliceY: 1 → clip everything above y = +5 (head), so everything shows.
-  // We invert so that increasing the slider reveals more of the body.
-  const planeNormal = useMemo(() => {
-    switch (axis) {
-      case 'y': return new THREE.Vector3(0, -1, 0); // clips everything above y = constant
-      case 'x': return new THREE.Vector3(-1, 0, 0);
-      case 'z': return new THREE.Vector3(0, 0, -1);
-    }
-  }, [axis]);
-  const planeConstant = useMemo(() => {
-    // For Y axis: sliceY 0 → clip above -5 (show nothing), 1 → clip above 5 (show all)
-    return -5 + sliceY * 10;
-  }, [sliceY]);
-  const clippingPlanes = useMemo(() => [new THREE.Plane(planeNormal, planeConstant)], [planeNormal, planeConstant]);
+  // sliceY 0 → clip everything (show nothing); 1 → show the whole body.
+  const planeConstant = -5 + sliceY * 10;
+  const clippingPlanes = useMemo(() => {
+    const normal =
+      axis === 'y' ? new THREE.Vector3(0, -1, 0) : axis === 'x' ? new THREE.Vector3(-1, 0, 0) : new THREE.Vector3(0, 0, -1);
+    return [new THREE.Plane(normal, planeConstant)];
+  }, [axis, planeConstant]);
 
-  // A material factory that applies clipping + a cross-section highlight colour.
+  // A material factory that applies clipping.
   const organMat = (color: string) => (
-    <meshStandardMaterial
-      color={color}
-      roughness={0.6}
-      transparent
-      opacity={0.9}
-      side={THREE.DoubleSide}
-      clippingPlanes={clippingPlanes}
-      clipShadows
-    />
+    <meshStandardMaterial color={color} roughness={0.6} transparent opacity={0.9} side={THREE.DoubleSide} clippingPlanes={clippingPlanes} clipShadows />
   );
 
-  // The slice indicator plane (visible ring at the cut)
+  // The slice indicator (visible ring at the cut)
   const slicePos: [number, number, number] =
-    axis === 'y' ? [0, planeConstant, 0] :
-    axis === 'x' ? [planeConstant, 0, 0] :
-    [0, 0, planeConstant];
+    axis === 'y' ? [0, planeConstant, 0] : axis === 'x' ? [planeConstant, 0, 0] : [0, 0, planeConstant];
   const sliceRot: [number, number, number] =
-    axis === 'y' ? [0, 0, 0] :
-    axis === 'x' ? [0, 0, Math.PI / 2] :
-    [Math.PI / 2, 0, 0];
+    axis === 'y' ? [0, 0, 0] : axis === 'x' ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0];
 
   return (
     <group>
@@ -167,73 +147,78 @@ function CrossSectionScene({ sliceY, axis }: CrossSectionProps) {
 
       {/* Slice label */}
       <Billboard position={[1.5, 4.5, 0]}>
-        <Text fontSize={0.25} color="#ff5a5a" anchorX="center" anchorY="bottom" outlineWidth={0.015} outlineColor="#000000">
+        <Text3D fontSize={0.25} color="#ff5a5a" anchorX="center" anchorY="bottom" outlineWidth={0.015} outlineColor="#000000">
           {axis.toUpperCase()} slice: {(sliceY * 100).toFixed(0)}%
-        </Text>
+        </Text3D>
       </Billboard>
     </group>
   );
 }
 
-export default function CrossSection({ sliceY, axis }: CrossSectionProps) {
+/** 3D: an MRI-style cutting plane through the body. */
+export default function CrossSection(props: CrossSectionProps) {
   return (
     <group>
-      <Suspense fallback={null}>
-        <ambientLight intensity={0.5} />
-        <directionalLight position={[3, 5, 4]} intensity={0.8} />
-        <CrossSectionScene sliceY={sliceY} axis={axis} />
-        <OrbitControls
-          enablePan
-          enableZoom
-          enableRotate
-          minDistance={3}
-          maxDistance={30}
-          target={[0, 1, 0]}
-          makeDefault
-        />
-      </Suspense>
-
-      {/* Info panel */}
-      <Html position={[0, 0, 0]} center transform={false} style={{ pointerEvents: 'none' }}>
-        <div
-          style={{
-            position: 'absolute',
-            bottom: 16,
-            left: 16,
-            zIndex: 1000,
-            pointerEvents: 'auto',
-            width: 320,
-            background: 'rgba(20, 8, 24, 0.92)',
-            color: 'white',
-            padding: '16px 18px',
-            borderRadius: 12,
-            border: '1px solid rgba(255, 90, 90, 0.5)',
-            fontFamily: 'Inter, "Segoe UI", Arial, sans-serif',
-            backdropFilter: 'blur(8px)',
-            WebkitBackdropFilter: 'blur(8px)',
-          }}
-        >
-          <h3 style={{ margin: '0 0 8px 0', fontSize: 18, fontWeight: 700, color: '#ff5a5a' }}>
-            Cross-section (MRI-style slice)
-          </h3>
-          <p style={{ margin: '0 0 10px 0', fontSize: 13, lineHeight: 1.5, color: '#dfe8ff' }}>
-            Move the slider to slice through the body and see what is inside at each level — like an MRI scan. Drag the scene to rotate the view.
-          </p>
-          <div style={{ fontSize: 11, color: '#f093fb', fontWeight: 700, marginBottom: 4 }}>What you can see</div>
-          <ul style={{ margin: '0 0 10px 0', paddingLeft: '18px', fontSize: 12.5, lineHeight: 1.5, color: '#c5d3f0' }}>
-            <li><span style={{ color: '#d62828' }}>Red</span> — heart</li>
-            <li><span style={{ color: '#f77f00' }}>Orange</span> — lungs</li>
-            <li><span style={{ color: '#e09f3e' }}>Gold</span> — liver</li>
-            <li><span style={{ color: '#fcbf49' }}>Yellow</span> — stomach / intestines</li>
-            <li><span style={{ color: '#2a9d8f' }}>Green</span> — kidneys</li>
-            <li><span style={{ color: '#7209b7' }}>Purple</span> — brain</li>
-            <li><span style={{ color: '#e0e0e0' }}>White</span> — spine</li>
-          </ul>
-          <div style={{ fontSize: 11, color: '#9a7a9a', marginTop: 4, lineHeight: 1.4 }}>
-            Real MRI scans use magnetic fields and radio waves — no actual cutting!
-          </div>
-        </div>
-      </Html>
+      <ambientLight intensity={0.5} />
+      <directionalLight position={[3, 5, 4]} intensity={0.8} />
+      <CrossSectionScene {...props} />
+      <OrbitControls enablePan enableZoom enableRotate minDistance={3} maxDistance={30} target={[0, 1, 0]} makeDefault regress />
     </group>
+  );
+}
+
+const LEGEND: [string, string][] = [
+  ['#d62828', 'Heart'],
+  ['#f77f00', 'Lungs'],
+  ['#e09f3e', 'Liver'],
+  ['#fcbf49', 'Stomach / intestines'],
+  ['#2a9d8f', 'Kidneys'],
+  ['#9b5de5', 'Brain'],
+  ['#e0e0e0', 'Spine'],
+];
+
+interface CrossSectionSheetProps {
+  axis: SliceAxis;
+  setAxis: (axis: SliceAxis) => void;
+  sliceY: number;
+  setSliceY: (value: number) => void;
+}
+
+export function CrossSectionSheet({ axis, setAxis, sliceY, setSliceY }: CrossSectionSheetProps) {
+  return (
+    <BottomSheet title="Cross-section" subtitle="Like an MRI scan — no cutting needed!">
+      <SegmentedControl
+        label="Slice direction"
+        value={axis}
+        options={[
+          { value: 'y', label: '↕ Top' },
+          { value: 'x', label: '↔ Side' },
+          { value: 'z', label: '⤢ Front' },
+        ]}
+        onChange={setAxis}
+      />
+      <div className="sheet__section">
+        <Slider
+          label="Slice position"
+          value={Math.round(sliceY * 100)}
+          min={0}
+          max={100}
+          onChange={(v) => setSliceY(v / 100)}
+          format={(v) => `${v}%`}
+          hint={`Move the slider to scan from ${axis === 'y' ? 'feet to head' : axis === 'x' ? 'left to right' : 'front to back'}.`}
+        />
+      </div>
+      <div className="sheet__section">
+        <div className="sheet__label">What you can see</div>
+        <div className="chip-row">
+          {LEGEND.map(([color, name]) => (
+            <span key={name} className="chip" style={{ pointerEvents: 'none' }}>
+              <span className="chip__dot" style={{ background: color, opacity: 1 }} />
+              {name}
+            </span>
+          ))}
+        </div>
+      </div>
+    </BottomSheet>
   );
 }

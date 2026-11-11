@@ -1,13 +1,18 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
-import { OrbitControls, useTexture, Text, Billboard } from '@react-three/drei';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { OrbitControls, Billboard } from '@react-three/drei';
 import * as THREE from 'three';
-import { ModuleHeader } from '../../../components/ModuleHeader';
-import '../../../App.css';
-
-interface Props {
-  onBack: () => void;
-}
+import { ModuleShell } from '../../../ui/layout';
+import { XRViewer } from '../../../xr/XRViewer';
+import { CameraPose } from '../../../three/CameraPose';
+import { useMediaQuery } from '../../../hooks/useMediaQuery';
+import { BottomSheet } from '../../../ui/BottomSheet';
+import { Button, IconButton, Slider, Toggle } from '../../../ui/controls';
+import { IconInfo, IconPause, IconPlay, IconSliders } from '../../../ui/icons';
+import { Text3D } from '../../../three/Text3D';
+import { textureUrl } from '../../../three/assets';
+import { useTextureSet } from '../../../three/textures';
+import { useDisposable } from '../../../three/dispose';
 
 // ------------------------- Astronomy helpers -------------------------
 
@@ -35,33 +40,31 @@ function earthSpinAngle(day: number, hour: number): number {
   // Noon: prime meridian (body +X) points toward the Sun direction
   // (-cos(alpha), 0, -sin(alpha)) in world frame.
   // After tilt (around Z by +tilt), body +X is (cos(tilt), sin(tilt), 0) in world.
-  // We need to spin (around body Y, the tilted axis) so that the post-tilt
-  // position of body +X aligns with the Sun direction projected into the
-  // equatorial plane.
   // Solving gives: spin_noon = atan2(sin(alpha), cos(alpha) * cos(tilt)).
   const spinNoon = Math.atan2(Math.sin(alpha), Math.cos(alpha) * Math.cos(TILT_RAD));
   return spinNoon + ((hour - 12) * Math.PI) / 12;
 }
 
 // Day length (in hours) at latitude phi given subsolar latitude delta.
-function dayLengthHours(phiDeg: number, deltaDeg: number): number | null {
+function dayLengthHours(phiDeg: number, deltaDeg: number): number {
   const phi = (phiDeg * Math.PI) / 180;
   const delta = (deltaDeg * Math.PI) / 180;
   const x = -Math.tan(phi) * Math.tan(delta);
-  if (x > 1) return 24; // polar day
-  if (x < -1) return 0; // polar night
+  if (x > 1) return 0; // polar night
+  if (x < -1) return 24; // polar day
   return (2 * (Math.acos(x) * 12)) / Math.PI;
 }
 
 function seasonName(day: number): string {
   // Northern hemisphere seasons (approximate).
-  if (day >= 355 || day < 80) return 'Winter (Northern Hemisphere)';
-  if (day < 172) return 'Spring (Northern Hemisphere)';
-  if (day < 266) return 'Summer (Northern Hemisphere)';
-  return 'Autumn (Northern Hemisphere)';
+  if (day >= 355 || day < 80) return 'Winter (north)';
+  if (day < 172) return 'Spring (north)';
+  if (day < 266) return 'Summer (north)';
+  return 'Autumn (north)';
 }
 
-function monthLabel(day: number): string {
+function monthLabel(dayValue: number): string {
+  const day = Math.floor(dayValue);
   const months = [
     'January', 'February', 'March', 'April', 'May', 'June',
     'July', 'August', 'September', 'October', 'November', 'December',
@@ -72,115 +75,100 @@ function monthLabel(day: number): string {
   return `${months[idx]} ${dom}`;
 }
 
+function fmtHour(h: number): string {
+  const total = Math.round(h * 60) % (24 * 60);
+  const hh = Math.floor(total / 60);
+  const mm = total % 60;
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+
+function latLabel(lat: number): string {
+  return lat >= 0 ? `${lat}° N` : `${Math.abs(lat)}° S`;
+}
+
 // ------------------------- 3D scene -------------------------
 
+/** Values the scene reads every frame (changing them does not re-render React). */
+interface LiveState {
+  day: number;
+  hour: number;
+}
+
+// Sun direction in view space, used to show city lights only on the night side.
+const sunDirUniform = { value: new THREE.Vector3(1, 0, 0) };
+const EARTH_TEXTURES = { map: textureUrl('earth.webp'), night: textureUrl('earth_nightmap.webp') };
+const SUN_TEXTURE = { map: textureUrl('sun.webp') };
+
 function DayNightScene({
-  day,
-  hour,
+  liveRef,
   observerLatitude,
   showCircles,
 }: {
-  day: number;
-  hour: number;
+  liveRef: RefObject<LiveState>;
   observerLatitude: number;
   showCircles: boolean;
 }) {
   const earthGroupRef = useRef<THREE.Group>(null);
-  const tiltGroupRef = useRef<THREE.Group>(null);
   const spinGroupRef = useRef<THREE.Group>(null);
-  const observerRef = useRef<THREE.Mesh>(null);
-  const sunDirRef = useRef<THREE.ArrowHelper | null>(null);
-  const sunLightRef = useRef<THREE.PointLight>(null);
+  const textures = useTextureSet(EARTH_TEXTURES, ['map', 'night']);
+  const scratch = useRef({ earth: new THREE.Vector3(), dir: new THREE.Vector3() });
 
-  const earthTexture = useTexture('/textures/earth.jpg');
-  earthTexture.colorSpace = THREE.SRGBColorSpace;
-  const earthNightTexture = useTexture('/textures/earth_clouds.jpg');
-  // Reuse clouds texture as a subtle "city lights" stand-in on the dark side.
+  // Earth material: day map + real city lights that only glow on the night side.
+  const earthMaterial = useMemo(() => {
+    const material = new THREE.MeshStandardMaterial({
+      map: textures.map,
+      emissiveMap: textures.night,
+      emissive: new THREE.Color('#ffd9a0'),
+      emissiveIntensity: 1.1,
+      roughness: 0.7,
+      metalness: 0,
+    });
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.uSunDirView = sunDirUniform;
+      shader.fragmentShader = 'uniform vec3 uSunDirView;\n' + shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= 1.0 - smoothstep(-0.05, 0.25, dot(normal, uSunDirView));',
+      );
+    };
+    return material;
+  }, [textures.map, textures.night]);
+  useDisposable(earthMaterial);
 
-  const alpha = dayToAlpha(day);
-  const earthPos: [number, number, number] = [
-    Math.cos(alpha) * ORBIT_R,
-    0,
-    Math.sin(alpha) * ORBIT_R,
-  ];
-
-  const spin = earthSpinAngle(day, hour);
-
-  // Observer position in body frame (latitude phi, longitude 0).
-  const phi = (observerLatitude * Math.PI) / 180;
-  const obsBody = useMemo(
-    () => new THREE.Vector3(Math.cos(phi), Math.sin(phi), 0),
-    [phi],
+  // The Sun-direction arrow (from Earth's centre toward the Sun).
+  const arrow = useMemo(
+    () => new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 0), EARTH_R * 2.5, 0xffd966, EARTH_R * 0.6, EARTH_R * 0.4),
+    [],
   );
+  useDisposable(arrow);
 
-  useFrame(() => {
-    if (sunLightRef.current) {
-      // Sun light at origin, so it lights the side of Earth facing the Sun.
-      sunLightRef.current.position.set(0, 0, 0);
-    }
-    if (spinGroupRef.current) {
-      spinGroupRef.current.rotation.y = spin;
-    }
-    // Sun direction arrow from Earth toward Sun
-    if (sunDirRef.current) {
-      const dir = new THREE.Vector3(-earthPos[0], -earthPos[1], -earthPos[2]).normalize();
-      sunDirRef.current.position.set(0, 0, 0);
-      sunDirRef.current.setDirection(dir);
-      sunDirRef.current.setLength(EARTH_R * 2.5, EARTH_R * 0.6, EARTH_R * 0.4);
-    }
+  useFrame(({ camera }) => {
+    const { day, hour } = liveRef.current;
+    const alpha = dayToAlpha(day);
+    const s = scratch.current;
+    s.earth.set(Math.cos(alpha) * ORBIT_R, 0, Math.sin(alpha) * ORBIT_R);
+    earthGroupRef.current?.position.copy(s.earth);
+    if (spinGroupRef.current) spinGroupRef.current.rotation.y = earthSpinAngle(day, hour);
+    s.dir.copy(s.earth).negate().normalize(); // Earth → Sun
+    arrow.setDirection(s.dir);
+    sunDirUniform.value.copy(s.dir).transformDirection(camera.matrixWorldInverse);
   });
 
-  // Build the Sun-direction arrow once
-  if (sunDirRef.current === null) {
-    sunDirRef.current = new THREE.ArrowHelper(
-      new THREE.Vector3(1, 0, 0),
-      new THREE.Vector3(0, 0, 0),
-      EARTH_R * 2.5,
-      0xffd966,
-      EARTH_R * 0.6,
-      EARTH_R * 0.4,
-    );
-  }
-
   return (
-    <group ref={earthGroupRef} position={earthPos}>
+    <group ref={earthGroupRef}>
       {/* Earth with axial tilt + spin */}
-      <group ref={tiltGroupRef} rotation={[0, 0, TILT_RAD]}>
+      <group rotation={[0, 0, TILT_RAD]}>
         <group ref={spinGroupRef}>
-          <mesh>
+          <mesh material={earthMaterial}>
             <sphereGeometry args={[EARTH_R, 64, 64]} />
-            <meshStandardMaterial
-              map={earthTexture}
-              emissiveMap={earthNightTexture}
-              emissive="#9bc3ff"
-              emissiveIntensity={0.15}
-              roughness={0.7}
-              metalness={0}
-            />
           </mesh>
-          {/* Observer marker (small cone pointing outward from surface) */}
-          <mesh
-            ref={observerRef}
-            position={obsBody.clone().multiplyScalar(EARTH_R * 1.04).toArray() as [number, number, number]}
-            // Orient the cone so its tip points along the surface normal (radially out).
-            rotation={[0, 0, 0]}
-          >
-            <coneGeometry args={[0.07, 0.22, 12]} />
-            <meshStandardMaterial color="#ff4d4d" emissive="#ff4d4d" emissiveIntensity={0.6} />
-          </mesh>
-          {/* The cone needs to point outward. Cone default points +Y; rotate
-              so +Y aligns with the observer's body position. */}
+          {/* Observer marker: a red cone at the observer's latitude */}
           <ObserverCone latitude={observerLatitude} />
-
           {/* Polar circles & equator lines */}
           {showCircles && <LatitudeLines />}
         </group>
       </group>
-
-      {/* Sun-direction arrow (in world frame, from Earth's center toward Sun) */}
-      <primitive object={sunDirRef.current!} />
-
-      {/* Sun + light (Sun is at the origin of the world, not the Earth group) */}
+      {/* Sun-direction arrow (world frame, from Earth's centre toward the Sun) */}
+      <primitive object={arrow} />
     </group>
   );
 }
@@ -188,33 +176,34 @@ function DayNightScene({
 // A small red cone placed at the observer's latitude, pointing radially
 // outward, that follows Earth's spin.
 function ObserverCone({ latitude }: { latitude: number }) {
-  const phi = (latitude * Math.PI) / 180;
-  const pos = new THREE.Vector3(Math.cos(phi), Math.sin(phi), 0).multiplyScalar(EARTH_R * 1.18);
-  // Make the cone (default +Y) point along the radial direction.
-  const quaternion = new THREE.Quaternion().setFromUnitVectors(
-    new THREE.Vector3(0, 1, 0),
-    pos.clone().normalize(),
-  );
+  const { position, quaternion } = useMemo(() => {
+    const phi = (latitude * Math.PI) / 180;
+    const pos = new THREE.Vector3(Math.cos(phi), Math.sin(phi), 0).multiplyScalar(EARTH_R * 1.18);
+    // Make the cone (default +Y) point along the radial direction.
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), pos.clone().normalize());
+    return { position: pos.toArray() as [number, number, number], quaternion: q };
+  }, [latitude]);
   return (
-    <mesh position={pos.toArray() as [number, number, number]} quaternion={quaternion}>
+    <mesh position={position} quaternion={quaternion}>
       <coneGeometry args={[0.08, 0.25, 12]} />
       <meshStandardMaterial color="#ff4d4d" emissive="#ff4d4d" emissiveIntensity={0.7} />
     </mesh>
   );
 }
 
+const LATITUDE_RINGS = [
+  { lat: 0, color: '#ffffff', opacity: 0.5, label: 'Equator' },
+  { lat: 23.44, color: '#ff9d3a', opacity: 0.55, label: 'Tropic of Cancer' },
+  { lat: -23.44, color: '#ff9d3a', opacity: 0.55, label: 'Tropic of Capricorn' },
+  { lat: 66.56, color: '#7fd3ff', opacity: 0.55, label: 'Arctic Circle' },
+  { lat: -66.56, color: '#7fd3ff', opacity: 0.55, label: 'Antarctic Circle' },
+];
+
 // Latitude reference rings: equator, tropics, polar circles.
 function LatitudeLines() {
-  const rings = [
-    { lat: 0, color: '#ffffff', opacity: 0.5, label: 'Equator' },
-    { lat: 23.44, color: '#ff9d3a', opacity: 0.55, label: 'Tropic of Cancer' },
-    { lat: -23.44, color: '#ff9d3a', opacity: 0.55, label: 'Tropic of Capricorn' },
-    { lat: 66.56, color: '#7fd3ff', opacity: 0.55, label: 'Arctic Circle' },
-    { lat: -66.56, color: '#7fd3ff', opacity: 0.55, label: 'Antarctic Circle' },
-  ];
   return (
     <>
-      {rings.map((r) => {
+      {LATITUDE_RINGS.map((r) => {
         const lat = (r.lat * Math.PI) / 180;
         const radius = Math.cos(lat) * EARTH_R * 1.005;
         const y = Math.sin(lat) * EARTH_R * 1.005;
@@ -230,26 +219,28 @@ function LatitudeLines() {
 }
 
 // Sun + orbit ring, placed in the world frame (not under Earth's group).
-function SunAndOrbit({ day }: { day: number }) {
-  const alpha = dayToAlpha(day);
-  const orbitPoints = useMemo(() => {
-    const pts: THREE.Vector3[] = [];
-    for (let i = 0; i <= 128; i++) {
+function SunAndOrbit({ liveRef }: { liveRef: RefObject<LiveState> }) {
+  const dotRef = useRef<THREE.Mesh>(null);
+  const { map: sunTexture } = useTextureSet(SUN_TEXTURE, ['map']);
+
+  const orbitGeometry = useMemo(() => {
+    const positions = new Float32Array(128 * 3);
+    for (let i = 0; i < 128; i++) {
       const a = (i / 128) * Math.PI * 2;
-      pts.push(new THREE.Vector3(Math.cos(a) * ORBIT_R, 0, Math.sin(a) * ORBIT_R));
+      positions.set([Math.cos(a) * ORBIT_R, 0, Math.sin(a) * ORBIT_R], i * 3);
     }
-    return pts;
-  }, []);
-
-  const orbitGeom = useMemo(() => {
-    const g = new THREE.BufferGeometry().setFromPoints(orbitPoints);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     return g;
-  }, [orbitPoints]);
+  }, []);
+  useDisposable(orbitGeometry);
 
-  const sunTexture = useTexture('/textures/sun.jpg');
-  sunTexture.colorSpace = THREE.SRGBColorSpace;
+  // Earth's current position marker on the orbit (a small dot).
+  useFrame(() => {
+    const alpha = dayToAlpha(liveRef.current.day);
+    dotRef.current?.position.set(Math.cos(alpha) * ORBIT_R, 0, Math.sin(alpha) * ORBIT_R);
+  });
 
-  // Earth's current position marker on the orbit (a small dot)
   return (
     <>
       {/* Sun at origin */}
@@ -264,421 +255,172 @@ function SunAndOrbit({ day }: { day: number }) {
       </mesh>
 
       {/* Orbit ring */}
-      <primitive
-        object={
-          new THREE.LineLoop(
-            orbitGeom,
-            new THREE.LineBasicMaterial({ color: '#5b9eff', transparent: true, opacity: 0.4 }),
-          )
-        }
-      />
+      <lineLoop geometry={orbitGeometry}>
+        <lineBasicMaterial color="#5b9eff" transparent opacity={0.4} />
+      </lineLoop>
 
-      {/* Earth position dot on the orbit (so you can see where Earth is) */}
-      <mesh position={[Math.cos(alpha) * ORBIT_R, 0, Math.sin(alpha) * ORBIT_R]}>
+      <mesh ref={dotRef}>
         <sphereGeometry args={[0.08, 12, 12]} />
         <meshBasicMaterial color="#5b9eff" />
       </mesh>
 
       {/* Sun label */}
       <Billboard position={[0, 1.6, 0]}>
-        <Text fontSize={0.4} color="#ffe08a" anchorX="center" anchorY="bottom" outlineWidth={0.02} outlineColor="#000000">
+        <Text3D fontSize={0.4} color="#ffe08a" anchorX="center" anchorY="bottom" outlineWidth={0.02} outlineColor="#000000">
           Sun
-        </Text>
+        </Text3D>
       </Billboard>
     </>
   );
 }
 
-// ------------------------- UI panel -------------------------
-
-function InfoPanel({
-  day,
-  hour,
-  observerLatitude,
-}: {
-  day: number;
-  hour: number;
-  observerLatitude: number;
-}) {
-  const delta = subsolarLatitude(day);
-  const dayLen = dayLengthHours(observerLatitude, delta);
-  const sunrise = dayLen !== null ? 12 - dayLen / 2 : null;
-  const sunset = dayLen !== null ? 12 + dayLen / 2 : null;
-  const isPolarDay = dayLen === 24;
-  const isPolarNight = dayLen === 0;
-  const observerInDaylight =
-    sunrise !== null && sunset !== null
-      ? hour >= sunrise && hour <= sunset
-      : isPolarDay;
-
-  return (
-    <div
-      style={{
-        position: 'absolute',
-        bottom: 16,
-        left: 16,
-        zIndex: 1000,
-        width: 290,
-        color: 'white',
-        fontFamily: 'Inter, "Segoe UI", Arial, sans-serif',
-        background: 'rgba(8, 12, 28, 0.85)',
-        padding: '16px 18px',
-        borderRadius: 12,
-        border: '1px solid rgba(255, 217, 102, 0.4)',
-        backdropFilter: 'blur(8px)',
-        WebkitBackdropFilter: 'blur(8px)',
-      }}
-    >
-      <div style={{ fontSize: 12, color: '#ffd966', fontWeight: 700, letterSpacing: 1, marginBottom: 8 }}>
-        WHAT YOU'RE SEEING
-      </div>
-      <div style={{ fontSize: 14, marginBottom: 4 }}>
-        <b>Date:</b> {monthLabel(day)}
-      </div>
-      <div style={{ fontSize: 14, marginBottom: 4 }}>
-        <b>Season:</b> {seasonName(day)}
-      </div>
-      <div style={{ fontSize: 14, marginBottom: 4 }}>
-        <b>Sun is directly over:</b> {delta >= 0 ? `${delta.toFixed(1)}° N` : `${Math.abs(delta).toFixed(1)}° S`}{' '}
-        <span style={{ color: '#9bb3ff', fontSize: 12 }}>
-          ({Math.abs(delta) < 0.5 ? 'Equinox' : Math.abs(delta) > 23 ? 'Solstice' : ''})
-        </span>
-      </div>
-      <div style={{ fontSize: 14, marginBottom: 4 }}>
-        <b>Observer latitude:</b> {observerLatitude >= 0 ? `${observerLatitude}° N` : `${Math.abs(observerLatitude)}° S`}
-      </div>
-      <div style={{ fontSize: 14, marginBottom: 4 }}>
-        <b>Day length at observer:</b>{' '}
-        {isPolarDay ? (
-          <span style={{ color: '#ffd966' }}>24 h — polar day</span>
-        ) : isPolarNight ? (
-          <span style={{ color: '#7fd3ff' }}>0 h — polar night</span>
-        ) : (
-          <span>{dayLen!.toFixed(2)} h</span>
-        )}
-      </div>
-      {!isPolarDay && !isPolarNight && (
-        <div style={{ fontSize: 14, marginBottom: 4 }}>
-          <b>Sunrise / sunset:</b> {fmtHour(sunrise!)} / {fmtHour(sunset!)}
-        </div>
-      )}
-      <div style={{ fontSize: 14, marginBottom: 4 }}>
-        <b>Local time at observer:</b> {fmtHour(hour)}{' '}
-        <span style={{ color: observerInDaylight ? '#ffd966' : '#7fd3ff', fontSize: 12 }}>
-          ({observerInDaylight ? 'daylight' : 'night'})
-        </span>
-      </div>
-      <div style={{ fontSize: 12, color: '#c5d3f0', marginTop: 10, lineHeight: 1.45 }}>
-        Earth's axis always points the same way in space (toward Polaris). As Earth orbits, the north pole
-        tilts toward the Sun in summer and away in winter — that's why we have seasons.
-      </div>
-    </div>
-  );
-}
-
-function fmtHour(h: number): string {
-  const hh = Math.floor(h);
-  const mm = Math.round((h - hh) * 60);
-  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
-}
-
-function ControlsPanel({
-  day,
-  setDay,
-  hour,
-  setHour,
-  observerLatitude,
-  setObserverLatitude,
-  showCircles,
-  setShowCircles,
-  autoPlay,
-  setAutoPlay,
-}: {
-  day: number;
-  setDay: (n: number) => void;
-  hour: number;
-  setHour: (n: number) => void;
-  observerLatitude: number;
-  setObserverLatitude: (n: number) => void;
-  showCircles: boolean;
-  setShowCircles: (b: boolean) => void;
-  autoPlay: boolean;
-  setAutoPlay: (b: boolean) => void;
-}) {
-  return (
-    <div
-      style={{
-        position: 'absolute',
-        top: 70,
-        right: 16,
-        zIndex: 1000,
-        width: 280,
-        pointerEvents: 'auto',
-        fontFamily: 'Inter, "Segoe UI", Arial, sans-serif',
-      }}
-    >
-      <div
-        style={{
-          background: 'rgba(8, 12, 28, 0.85)',
-          border: '1px solid rgba(91, 158, 255, 0.35)',
-          borderRadius: 12,
-          color: 'white',
-          padding: 16,
-          backdropFilter: 'blur(8px)',
-          WebkitBackdropFilter: 'blur(8px)',
-        }}
-      >
-        <div style={{ fontSize: 13, fontWeight: 700, color: '#ffd966', marginBottom: 14, letterSpacing: 1 }}>
-          DAY, NIGHT & SEASONS
-        </div>
-
-        {/* Day of year */}
-        <div style={{ marginBottom: 14 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-            <span style={{ fontSize: 12, color: '#9bb3ff', fontWeight: 600 }}>DAY OF YEAR</span>
-            <span style={{ fontSize: 12, color: '#ffe08a', fontFamily: 'monospace' }}>
-              {monthLabel(day)}
-            </span>
-          </div>
-          <input
-            type="range"
-            min={0}
-            max={365}
-            step={1}
-            value={day}
-            onChange={(e) => setDay(parseInt(e.target.value))}
-            style={{ width: '100%', accentColor: '#ffd966' }}
-          />
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#7a8db0', marginTop: 2 }}>
-            <span>Jan 1</span>
-            <span>Dec 31</span>
-          </div>
-        </div>
-
-        {/* Hour of day */}
-        <div style={{ marginBottom: 14 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-            <span style={{ fontSize: 12, color: '#9bb3ff', fontWeight: 600 }}>HOUR OF DAY</span>
-            <span style={{ fontSize: 12, color: '#ffe08a', fontFamily: 'monospace' }}>
-              {fmtHour(hour)}
-            </span>
-          </div>
-          <input
-            type="range"
-            min={0}
-            max={24}
-            step={0.25}
-            value={hour}
-            onChange={(e) => setHour(parseFloat(e.target.value))}
-            style={{ width: '100%', accentColor: '#ffd966' }}
-          />
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#7a8db0', marginTop: 2 }}>
-            <span>00:00</span>
-            <span>12:00</span>
-            <span>24:00</span>
-          </div>
-        </div>
-
-        {/* Observer latitude */}
-        <div style={{ marginBottom: 14 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-            <span style={{ fontSize: 12, color: '#9bb3ff', fontWeight: 600 }}>OBSERVER LATITUDE</span>
-            <span style={{ fontSize: 12, color: '#ffe08a', fontFamily: 'monospace' }}>
-              {observerLatitude >= 0 ? `${observerLatitude}° N` : `${Math.abs(observerLatitude)}° S`}
-            </span>
-          </div>
-          <input
-            type="range"
-            min={-90}
-            max={90}
-            step={1}
-            value={observerLatitude}
-            onChange={(e) => setObserverLatitude(parseInt(e.target.value))}
-            style={{ width: '100%', accentColor: '#ff4d4d' }}
-          />
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#7a8db0', marginTop: 2 }}>
-            <span>90°S</span>
-            <span>0°</span>
-            <span>90°N</span>
-          </div>
-        </div>
-
-        {/* Quick latitude buttons */}
-        <div style={{ display: 'flex', gap: 4, marginBottom: 14 }}>
-          {[
-            { label: 'Eq', val: 0 },
-            { label: 'Tropic', val: 23 },
-            { label: 'Arctic', val: 67 },
-            { label: 'Pole', val: 90 },
-          ].map((b) => (
-            <button
-              key={b.label}
-              onClick={() => setObserverLatitude(b.val)}
-              style={{
-                flex: 1,
-                padding: '5px 0',
-                fontSize: 11,
-                fontWeight: 600,
-                border: '1px solid rgba(91,158,255,0.4)',
-                borderRadius: 5,
-                cursor: 'pointer',
-                background: observerLatitude === b.val ? 'rgba(91,158,255,0.25)' : 'transparent',
-                color: '#cfe0ff',
-              }}
-            >
-              {b.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Quick season buttons */}
-        <div style={{ display: 'flex', gap: 4, marginBottom: 14 }}>
-          {[
-            { label: 'Mar 21', val: 80 },
-            { label: 'Jun 21', val: 172 },
-            { label: 'Sep 23', val: 266 },
-            { label: 'Dec 21', val: 355 },
-          ].map((b) => (
-            <button
-              key={b.label}
-              onClick={() => setDay(b.val)}
-              style={{
-                flex: 1,
-                padding: '5px 0',
-                fontSize: 11,
-                fontWeight: 600,
-                border: '1px solid rgba(255,217,102,0.4)',
-                borderRadius: 5,
-                cursor: 'pointer',
-                background: day === b.val ? 'rgba(255,217,102,0.25)' : 'transparent',
-                color: day === b.val ? '#ffe08a' : '#cfe0ff',
-              }}
-            >
-              {b.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Auto-play */}
-        <label
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            fontSize: 13,
-            color: '#cfe0ff',
-            cursor: 'pointer',
-            marginBottom: 8,
-          }}
-        >
-          <input
-            type="checkbox"
-            checked={autoPlay}
-            onChange={(e) => setAutoPlay(e.target.checked)}
-            style={{ accentColor: '#ffd966' }}
-          />
-          Animate (orbit + spin)
-        </label>
-
-        {/* Latitude circles */}
-        <label
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            fontSize: 13,
-            color: '#cfe0ff',
-            cursor: 'pointer',
-          }}
-        >
-          <input
-            type="checkbox"
-            checked={showCircles}
-            onChange={(e) => setShowCircles(e.target.checked)}
-            style={{ accentColor: '#ffd966' }}
-          />
-          Show equator, tropics & polar circles
-        </label>
-      </div>
-    </div>
-  );
+/** Advances the date and time every frame while "Animate" is on. */
+function AutoPlay({ liveRef, enabled }: { liveRef: RefObject<LiveState>; enabled: boolean }) {
+  useFrame((_state, delta) => {
+    if (!enabled) return;
+    // 30 simulated days per second; Earth spins once per simulated day.
+    liveRef.current.day = (liveRef.current.day + delta * 30) % 365;
+    liveRef.current.hour = (liveRef.current.hour + delta * 30 * 24) % 24;
+  });
+  return null;
 }
 
 // ------------------------- Page -------------------------
 
-export default function DayNightSeasons({ onBack }: Props) {
+const QUICK_LATITUDES = [
+  { label: 'Equator', val: 0 },
+  { label: 'Tropic', val: 23 },
+  { label: 'Arctic', val: 67 },
+  { label: 'Pole', val: 90 },
+];
+const QUICK_DATES = [
+  { label: 'Mar 21', val: 80 },
+  { label: 'Jun 21', val: 172 },
+  { label: 'Sep 23', val: 266 },
+  { label: 'Dec 21', val: 355 },
+];
+
+export default function DayNightSeasons() {
   const [day, setDay] = useState(172); // June 21, summer solstice
   const [hour, setHour] = useState(12); // noon
   const [observerLatitude, setObserverLatitude] = useState(45);
   const [showCircles, setShowCircles] = useState(true);
   const [autoPlay, setAutoPlay] = useState(false);
+  const [panel, setPanel] = useState<'none' | 'controls' | 'info'>('none');
+  const liveRef = useRef<LiveState>({ day: 172, hour: 12 });
+  // Portrait phones are narrow: start further back so Earth and its orbit fit.
+  const portrait = useMediaQuery('(orientation: portrait)');
 
-  // Animation loop driven by requestAnimationFrame so the slider values can
-  // be advanced smoothly without React re-rendering every frame.
-  const stateRef = useRef({ day, hour, autoPlay });
-  stateRef.current = { day, hour, autoPlay };
-
+  // While animating, refresh the on-screen numbers a few times per second
+  // (the 3D scene itself reads `liveRef` every frame).
   useEffect(() => {
     if (!autoPlay) return;
-    let raf = 0;
-    let last = performance.now();
-    const tick = (now: number) => {
-      const dt = (now - last) / 1000;
-      last = now;
-      const s = stateRef.current;
-      if (s.autoPlay) {
-        // 1 simulated second = 1 day; orbit at 24 days/sec looks good
-        const newDay = (s.day + dt * 30) % 365;
-        setDay(newDay);
-        setHour(((s.hour + dt * 30 * 24) % 24));
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    const id = window.setInterval(() => {
+      setDay(liveRef.current.day);
+      setHour(liveRef.current.hour);
+    }, 125);
+    return () => window.clearInterval(id);
   }, [autoPlay]);
 
+  const changeDay = (value: number) => {
+    liveRef.current.day = value;
+    setDay(value);
+  };
+  const changeHour = (value: number) => {
+    liveRef.current.hour = value;
+    setHour(value);
+  };
+
+  const delta = subsolarLatitude(day);
+  const dayLen = dayLengthHours(observerLatitude, delta);
+  const isPolarDay = dayLen === 24;
+  const isPolarNight = dayLen === 0;
+  const sunrise = 12 - dayLen / 2;
+  const sunset = 12 + dayLen / 2;
+  const inDaylight = isPolarDay || (!isPolarNight && hour >= sunrise && hour <= sunset);
+  const dayLengthText = isPolarDay ? '24 h (polar day)' : isPolarNight ? '0 h (polar night)' : `${dayLen.toFixed(1)} h`;
+
   return (
-    <div style={{ width: '100vw', height: '100vh', background: '#000', position: 'relative' }}>
-      <ModuleHeader title="Day, Night & Seasons" onBack={onBack} accentColor="#ffd966" />
-      <ControlsPanel
-        day={day}
-        setDay={setDay}
-        hour={hour}
-        setHour={setHour}
-        observerLatitude={observerLatitude}
-        setObserverLatitude={setObserverLatitude}
-        showCircles={showCircles}
-        setShowCircles={setShowCircles}
-        autoPlay={autoPlay}
-        setAutoPlay={setAutoPlay}
-      />
-      <InfoPanel day={day} hour={hour} observerLatitude={observerLatitude} />
-      <Canvas
-        camera={{ position: [0, 14, 16], fov: 50, near: 0.01, far: 5000 }}
-        style={{ background: '#000000' }}
-        gl={{ antialias: true }}
-      >
-        <Suspense fallback={null}>
-          <SunAndOrbit day={day} />
-          <DayNightScene
-            day={day}
-            hour={hour}
-            observerLatitude={observerLatitude}
-            showCircles={showCircles}
-          />
-          <ambientLight intensity={0.12} />
-          <OrbitControls
-            enablePan
-            enableZoom
-            enableRotate
-            minDistance={4}
-            maxDistance={40}
-            target={[0, 0, 0]}
-            makeDefault
-          />
-        </Suspense>
-      </Canvas>
-    </div>
+    <ModuleShell title="Day, Night & Seasons" subtitle={monthLabel(day)} backTo="/space" topic="space">
+      <XRViewer camera={{ position: [0, 14, 16], fov: 50, near: 0.01, far: 5000 }}>
+        <CameraPose key={portrait ? 'portrait' : 'landscape'} position={portrait ? [0, 20, 24] : [0, 14, 16]} />
+        <SunAndOrbit liveRef={liveRef} />
+        <DayNightScene liveRef={liveRef} observerLatitude={observerLatitude} showCircles={showCircles} />
+        <AutoPlay liveRef={liveRef} enabled={autoPlay} />
+        <ambientLight intensity={0.12} />
+        <OrbitControls enablePan enableZoom enableRotate minDistance={4} maxDistance={40} target={[0, 0, 0]} makeDefault regress />
+      </XRViewer>
+
+      <div className="hud-top">
+        <div className="hud-card glass">
+          <strong>{seasonName(day)}</strong> · {latLabel(observerLatitude)} · day {dayLengthText} ·{' '}
+          <strong>{fmtHour(hour)}</strong> {inDaylight ? '☀️' : '🌙'}
+        </div>
+      </div>
+
+      {panel === 'none' && (
+        <div className="hud-bottom">
+          <Button variant={autoPlay ? 'primary' : 'default'} icon={autoPlay ? <IconPause size={18} /> : <IconPlay size={18} />} onClick={() => setAutoPlay(!autoPlay)}>
+            {autoPlay ? 'Pause' : 'Animate'}
+          </Button>
+          <IconButton label="Controls" onClick={() => setPanel('controls')}>
+            <IconSliders />
+          </IconButton>
+          <IconButton label="What am I seeing?" onClick={() => setPanel('info')}>
+            <IconInfo />
+          </IconButton>
+        </div>
+      )}
+
+      {panel === 'controls' && (
+        <BottomSheet title="Day, night & seasons" subtitle="Change the date, time and place" onClose={() => setPanel('none')}>
+          <Slider label="Day of year" value={Math.floor(day)} min={0} max={365} onChange={changeDay} format={monthLabel} ticks={['Jan 1', 'Dec 31']} />
+          <div className="btn-row" style={{ margin: '4px 0 10px' }}>
+            {QUICK_DATES.map((b) => (
+              <Button key={b.label} onClick={() => changeDay(b.val)}>
+                {b.label}
+              </Button>
+            ))}
+          </div>
+          <Slider label="Time of day" value={hour} min={0} max={24} step={0.25} onChange={changeHour} format={fmtHour} ticks={['00:00', '12:00', '24:00']} />
+          <Slider label="Where you stand (latitude)" value={observerLatitude} min={-90} max={90} onChange={setObserverLatitude} format={latLabel} ticks={['90°S', '0°', '90°N']} />
+          <div className="btn-row" style={{ margin: '4px 0 10px' }}>
+            {QUICK_LATITUDES.map((b) => (
+              <Button key={b.label} onClick={() => setObserverLatitude(b.val)}>
+                {b.label}
+              </Button>
+            ))}
+          </div>
+          <Toggle label="Animate (orbit + spin)" checked={autoPlay} onChange={setAutoPlay} />
+          <Toggle label="Equator, tropics and polar circles" checked={showCircles} onChange={setShowCircles} />
+        </BottomSheet>
+      )}
+
+      {panel === 'info' && (
+        <BottomSheet title="What you're seeing" subtitle={monthLabel(day)} onClose={() => setPanel('none')}>
+          <ul className="facts">
+            <li>Season: {seasonName(day)}</li>
+            <li>
+              The Sun is directly over {delta >= 0 ? `${delta.toFixed(1)}° N` : `${Math.abs(delta).toFixed(1)}° S`}
+              {Math.abs(delta) < 0.5 ? ' (equinox)' : Math.abs(delta) > 23 ? ' (solstice)' : ''}
+            </li>
+            <li>You are at {latLabel(observerLatitude)} (the red cone)</li>
+            <li>Day length here: {dayLengthText}</li>
+            {!isPolarDay && !isPolarNight && (
+              <li>
+                Sunrise {fmtHour(sunrise)} · Sunset {fmtHour(sunset)}
+              </li>
+            )}
+            <li>
+              Local time {fmtHour(hour)} ({inDaylight ? 'daylight' : 'night'})
+            </li>
+          </ul>
+          <p style={{ marginTop: 10 }}>
+            Earth&apos;s axis always points the same way in space (toward Polaris). As Earth orbits, the north pole tilts toward the Sun in
+            summer and away in winter — that&apos;s why we have seasons.
+          </p>
+        </BottomSheet>
+      )}
+    </ModuleShell>
   );
 }

@@ -1,155 +1,34 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Text, Billboard } from '@react-three/drei';
+import { Billboard } from '@react-three/drei';
 import * as THREE from 'three';
-
-export interface LifeStage {
-  id: string;
-  name: string;
-  durationLabel: string; // for the info panel
-  description: string;
-  facts: string[];
-}
-
-export const LIFE_STAGES: LifeStage[] = [
-  {
-    id: 'nebula',
-    name: 'Nebula',
-    durationLabel: 'Millions of years',
-    description:
-      'A nebula is a giant cloud of gas (mostly hydrogen) and dust in space. Stars are born inside nebulae. Gravity slowly pulls the gas together until it gets hot and dense enough to start glowing.',
-    facts: [
-      'Made of about 75% hydrogen and 25% helium',
-      'The Orion Nebula is visible to the naked eye',
-      'Some nebulae glow, others are dark and block starlight',
-      'A typical nebula is 10–100 light-years across',
-    ],
-  },
-  {
-    id: 'protostar',
-    name: 'Protostar',
-    durationLabel: '100,000 to 10 million years',
-    description:
-      'A protostar is what a star becomes before it starts fusing hydrogen. The cloud collapses under gravity, heats up, and glows red. When the core gets hot enough for nuclear fusion, a true star is born.',
-    facts: [
-      'Powered by gravity, not yet by nuclear fusion',
-      'Surrounded by a disk of dust that may form planets',
-      'Often shoots out jets of gas along its poles',
-      'A protostar can take millions of years to ignite',
-    ],
-  },
-  {
-    id: 'main_sequence',
-    name: 'Main Sequence Star',
-    durationLabel: 'Billions of years (Sun: ~10 billion)',
-    description:
-      'A main sequence star fuses hydrogen into helium in its core. This is the longest, most stable stage of a star\'s life. Our Sun is a main sequence star right now, and will be for about 5 billion more years.',
-    facts: [
-      '90% of a star\'s life is spent in this stage',
-      'The Sun fuses 600 million tons of hydrogen every second',
-      'Hotter stars are blue, cooler stars are red',
-      'Red dwarfs can live for trillions of years',
-    ],
-  },
-  {
-    id: 'red_giant',
-    name: 'Red Giant',
-    durationLabel: '~1 billion years',
-    description:
-      'When a Sun-like star runs out of hydrogen in its core, the core shrinks and heats up while the outer layers puff out and cool. The star becomes a huge, red giant — large enough to swallow the inner planets.',
-    facts: [
-      'Can be 100–1000× the size of the original star',
-      'The surface is cooler (hence red), but the core is hotter',
-      'Begins fusing helium into carbon and oxygen',
-      'When the Sun becomes a red giant, it will engulf Mercury and Venus',
-    ],
-  },
-  {
-    id: 'planetary_nebula',
-    name: 'Planetary Nebula',
-    durationLabel: 'Tens of thousands of years',
-    description:
-      'A red giant sheds its outer layers into space, leaving a beautiful glowing shell around the hot, exposed core. (The name has nothing to do with planets — early astronomers thought the round shapes looked like planets.)',
-    facts: [
-      'Has nothing to do with planets despite the name',
-      'Returns hydrogen and helium to space for new stars',
-      'Often looks like rings, butterflies, or hourglasses',
-      'The Ring Nebula (M57) is the most famous example',
-    ],
-  },
-  {
-    id: 'white_dwarf',
-    name: 'White Dwarf',
-    durationLabel: 'Billions of years (cools forever)',
-    description:
-      'After the planetary nebula fades, the exposed stellar core remains as a white dwarf — a hot, dense Earth-sized ball that no longer fuses anything. It slowly cools and fades over billions of years.',
-    facts: [
-      'About the size of Earth but as heavy as the Sun',
-      'A teaspoon of white dwarf material weighs ~15 tons',
-      'No longer does nuclear fusion',
-      'Will eventually cool into a black dwarf (none exist yet)',
-    ],
-  },
-  {
-    id: 'supernova',
-    name: 'Supernova',
-    durationLabel: 'Seconds to months (visible)',
-    description:
-      'A star much more massive than the Sun ends its life in a colossal explosion called a supernova. The core collapses in seconds, and the outer layers are blasted into space — briefly outshining an entire galaxy.',
-    facts: [
-      'Can outshine an entire galaxy of 100 billion stars',
-      'Creates most of the heavy elements (gold, uranium, etc.)',
-      'Last one seen in our galaxy was in 1604',
-      'The Crab Nebula is the remnant of a 1054 supernova',
-    ],
-  },
-  {
-    id: 'neutron_star',
-    name: 'Neutron Star / Black Hole',
-    durationLabel: 'Black hole: forever',
-    description:
-      'After a supernova, the collapsed core becomes either a neutron star (an ultra-dense ball of neutrons) or, if the original star was massive enough, a black hole whose gravity is so strong that not even light can escape.',
-    facts: [
-      'A neutron star is ~20 km wide but as heavy as the Sun',
-      'A sugar cube of neutron star material weighs ~1 billion tons',
-      'Some neutron stars spin hundreds of times per second (pulsars)',
-      'A black hole is the densest object in the universe',
-    ],
-  },
-];
+import { LIFE_STAGES } from './starLifeData';
+import { Text3D } from '../../../three/Text3D';
+import { createRng } from '../../../three/random';
+import { useQuality } from '../../../three/quality';
 
 // ------------------------- 3D representations -------------------------
 
 function Nebula3D() {
-  // A diffuse cloud of particles in bluish/pinkish tones.
-  const positions = useMemo(() => {
-    const count = 2500;
-    const arr = new Float32Array(count * 3);
+  const { particleScale } = useQuality();
+  // A diffuse cloud of particles in bluish/pinkish tones (two overlapping blobs).
+  const { positions, colors } = useMemo(() => {
+    const rng = createRng(31);
+    const count = Math.round(2500 * particleScale);
+    const pos = new Float32Array(count * 3);
+    const col = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
-      // Two overlapping gaussian blobs for that classic two-tone nebula look
-      const which = Math.random();
+      const which = rng();
       const cx = which < 0.5 ? -2 : 2;
       const cy = which < 0.5 ? 1 : -1;
       const cz = which < 0.5 ? 0.5 : -0.5;
       const spread = 3.5;
-      arr[i * 3] = cx + (Math.random() - 0.5) * spread;
-      arr[i * 3 + 1] = cy + (Math.random() - 0.5) * spread;
-      arr[i * 3 + 2] = cz + (Math.random() - 0.5) * spread;
+      const x = cx + (rng() - 0.5) * spread;
+      pos.set([x, cy + (rng() - 0.5) * spread, cz + (rng() - 0.5) * spread], i * 3);
+      col.set(x < 0 ? [0.4, 0.3, 0.9] : [1.0, 0.4, 0.6], i * 3); // blue | pink
     }
-    return arr;
-  }, []);
-  const colors = useMemo(() => {
-    const arr = new Float32Array(positions.length);
-    for (let i = 0; i < positions.length / 3; i++) {
-      const x = positions[i * 3];
-      if (x < 0) {
-        arr[i * 3] = 0.4; arr[i * 3 + 1] = 0.3; arr[i * 3 + 2] = 0.9; // blue
-      } else {
-        arr[i * 3] = 1.0; arr[i * 3 + 1] = 0.4; arr[i * 3 + 2] = 0.6; // pink
-      }
-    }
-    return arr;
-  }, [positions]);
+    return { positions: pos, colors: col };
+  }, [particleScale]);
 
   const ref = useRef<THREE.Points>(null);
   useFrame((_, delta) => {
@@ -157,7 +36,7 @@ function Nebula3D() {
   });
 
   return (
-    <points ref={ref}>
+    <points ref={ref} key={positions.length}>
       <bufferGeometry>
         <bufferAttribute attach="attributes-position" args={[positions, 3]} />
         <bufferAttribute attach="attributes-color" args={[colors, 3]} />
@@ -170,9 +49,9 @@ function Nebula3D() {
 function Protostar3D() {
   const coreRef = useRef<THREE.Mesh>(null);
   const haloRef = useRef<THREE.Mesh>(null);
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
     if (coreRef.current) coreRef.current.rotation.y += delta * 0.3;
-    if (haloRef.current) haloRef.current.scale.setScalar(1 + Math.sin(performance.now() * 0.001) * 0.05);
+    if (haloRef.current) haloRef.current.scale.setScalar(1 + Math.sin(state.clock.elapsedTime) * 0.05);
   });
   return (
     <group>
@@ -280,16 +159,14 @@ function WhiteDwarf3D() {
 function Supernova3D() {
   const ref = useRef<THREE.Mesh>(null);
   const flashRef = useRef<THREE.Mesh>(null);
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
+    const t = (state.clock.elapsedTime % 2.5) / 2.5;
     if (ref.current) {
       ref.current.rotation.y += delta * 0.5;
-      const t = (performance.now() % 2500) / 2500;
-      const scale = 1 + t * 4;
-      ref.current.scale.setScalar(scale);
+      ref.current.scale.setScalar(1 + t * 4);
       (ref.current.material as THREE.MeshBasicMaterial).opacity = 1 - t;
     }
     if (flashRef.current) {
-      const t = (performance.now() % 2500) / 2500;
       flashRef.current.scale.setScalar(0.5 + t * 6);
       (flashRef.current.material as THREE.MeshBasicMaterial).opacity = 0.7 * (1 - t);
     }
@@ -363,12 +240,13 @@ function StageRender({ stageId }: { stageId: string }) {
 
 function BackgroundStars() {
   const positions = useMemo(() => {
+    const rng = createRng(41);
     const count = 2000;
     const arr = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
-      const r = 80 + Math.random() * 20;
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(2 * Math.random() - 1);
+      const r = 80 + rng() * 20;
+      const theta = rng() * Math.PI * 2;
+      const phi = Math.acos(2 * rng() - 1);
       arr[i * 3] = r * Math.sin(phi) * Math.cos(theta);
       arr[i * 3 + 1] = r * Math.cos(phi);
       arr[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
@@ -396,9 +274,9 @@ export default function StarLifeCycle({ stageIndex }: Props) {
       <BackgroundStars />
       <StageRender stageId={stage.id} />
       <Billboard position={[0, 4, 0]}>
-        <Text fontSize={1.4} color="#ffe08a" anchorX="center" anchorY="bottom" outlineWidth={0.08} outlineColor="#000000">
+        <Text3D fontSize={1.4} color="#ffe08a" anchorX="center" anchorY="bottom" outlineWidth={0.08} outlineColor="#000000">
           {stage.name}
-        </Text>
+        </Text3D>
       </Billboard>
     </group>
   );

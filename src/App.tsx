@@ -1,44 +1,39 @@
-import { useState } from 'react';
-import CategoryLanding from './pages/CategoryLanding';
-import SpaceLanding from './pages/SpaceLanding';
-import BiologyLanding from './pages/BiologyLanding';
-import SolarSystemModule from './modules/space/solar/SolarSystemModule';
-import DayNightSeasons from './modules/space/daynight/DayNightSeasons';
-import EclipsesMoonPhases from './modules/space/eclipses/EclipsesMoonPhases';
-import StarsBeyond from './modules/space/stars/StarsBeyond';
-import HumanBody from './modules/physiology/HumanBody';
+import { lazy, Suspense, type ReactNode } from 'react';
+import { useRoute } from './router/router';
+import Home from './pages/Home';
+import AnatomyHub from './modules/anatomy/AnatomyHub';
+import SpaceHub from './modules/space/SpaceHub';
+import { FullScreenLoader, ModuleErrorBoundary } from './ui/layout';
+import { ToastHost } from './ui/toast';
 
-export type View =
-  | 'category'
-  | 'space'
-  | 'biology'
-  | 'solar'
-  | 'daynight'
-  | 'eclipses'
-  | 'stars'
-  | 'humanbody';
+// Each 3D module is its own chunk and is only downloaded when it is opened.
+const SolarSystemModule = lazy(() => import('./modules/space/solar/SolarSystemModule'));
+const DayNightSeasons = lazy(() => import('./modules/space/daynight/DayNightSeasons'));
+const EclipsesMoonPhases = lazy(() => import('./modules/space/eclipses/EclipsesMoonPhases'));
+const StarsBeyond = lazy(() => import('./modules/space/stars/StarsBeyond'));
+const HumanBody = lazy(() => import('./modules/physiology/HumanBody'));
 
-function App() {
-  const [view, setView] = useState<View>('category');
+// Every screen has a URL: #/space/solar, #/anatomy/body?view=heart, …
+const ROUTES: Record<string, () => ReactNode> = {
+  '/': () => <Home />,
+  '/anatomy': () => <AnatomyHub />,
+  '/anatomy/body': () => <HumanBody />,
+  '/space': () => <SpaceHub />,
+  '/space/solar': () => <SolarSystemModule />,
+  '/space/daynight': () => <DayNightSeasons />,
+  '/space/eclipses': () => <EclipsesMoonPhases />,
+  '/space/stars': () => <StarsBeyond />,
+};
 
-  switch (view) {
-    case 'space':
-      return <SpaceLanding onBack={() => setView('category')} onSelect={setView} />;
-    case 'biology':
-      return <BiologyLanding onBack={() => setView('category')} onSelect={setView} />;
-    case 'solar':
-      return <SolarSystemModule onBack={() => setView('space')} />;
-    case 'daynight':
-      return <DayNightSeasons onBack={() => setView('space')} />;
-    case 'eclipses':
-      return <EclipsesMoonPhases onBack={() => setView('space')} />;
-    case 'stars':
-      return <StarsBeyond onBack={() => setView('space')} />;
-    case 'humanbody':
-      return <HumanBody onBack={() => setView('biology')} />;
-    default:
-      return <CategoryLanding onSelect={setView} />;
-  }
+export default function App() {
+  const { path } = useRoute();
+  const render = ROUTES[path] ?? ROUTES['/'];
+  return (
+    <>
+      <ModuleErrorBoundary key={path}>
+        <Suspense fallback={<FullScreenLoader label="Loading…" />}>{render()}</Suspense>
+      </ModuleErrorBoundary>
+      <ToastHost />
+    </>
+  );
 }
-
-export default App;

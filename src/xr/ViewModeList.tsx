@@ -1,0 +1,61 @@
+import type { ReactNode } from 'react';
+import { IconAR, IconCardboard, IconCube, IconMarker, IconPhoneMotion } from '../ui/icons';
+import { useDeviceCapabilities } from './capabilities';
+import { modeAvailability, VIEW_MODES, type ViewMode } from './viewModes';
+
+const ICONS: Record<ViewMode, ReactNode> = {
+  '3d': <IconCube />,
+  magic: <IconPhoneMotion />,
+  'ar-place': <IconAR />,
+  'ar-marker': <IconMarker />,
+  cardboard: <IconCardboard />,
+};
+
+export interface ViewModeListProps {
+  /** Highlight this mode as the one in use. */
+  current?: ViewMode;
+  /** When given, available modes become tappable. */
+  onPick?: (mode: ViewMode) => void;
+}
+
+/** The five ways to view a scene, with this phone's support for each. */
+export function ViewModeList({ current, onPick }: ViewModeListProps) {
+  const caps = useDeviceCapabilities();
+  return (
+    <div className="mode-list">
+      {VIEW_MODES.map((mode) => {
+        const availability = modeAvailability(mode.id, caps);
+        const isCurrent = mode.id === current;
+        const tag = isCurrent ? (
+          <span className="tag tag--ok">In use</span>
+        ) : availability.status === 'ok' ? (
+          <span className="tag tag--ok">Works here</span>
+        ) : availability.status === 'unsupported' ? (
+          <span className="tag tag--warn">Not on this device</span>
+        ) : (
+          <span className="tag">{availability.reason}</span>
+        );
+        return (
+          <button
+            key={mode.id}
+            type="button"
+            className={['mode-item', isCurrent && 'is-current'].filter(Boolean).join(' ')}
+            disabled={!onPick || !availability.available || isCurrent}
+            onClick={() => onPick?.(mode.id)}
+          >
+            <span className="mode-item__icon">{ICONS[mode.id]}</span>
+            <span>
+              <span className="mode-item__name">
+                {mode.name} {tag}
+              </span>
+              <span className="mode-item__desc">
+                {mode.description}
+                {availability.status === 'unsupported' && ` ${availability.reason}`}
+              </span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}

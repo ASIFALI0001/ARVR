@@ -60,24 +60,32 @@ const Planet = ({ p, frame }: { p: (typeof PLANETS)[number]; frame: number }) =>
   );
 };
 
-const Stars = () => {
+// Star positions are generated once with a fixed seed. (Remotion re-renders
+// every video frame, so Math.random() here made the stars flicker.)
+const STAR_POSITIONS = (() => {
+  let seed = 12345;
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
   const positions: number[] = [];
   for (let i = 0; i < 800; i++) {
     const r = 80;
-    const theta = Math.random() * Math.PI * 2;
-    const phi = Math.acos(2 * Math.random() - 1);
-    positions.push(
-      r * Math.sin(phi) * Math.cos(theta),
-      r * Math.sin(phi) * Math.sin(theta),
-      r * Math.cos(phi),
-    );
+    const theta = random() * Math.PI * 2;
+    const phi = Math.acos(2 * random() - 1);
+    positions.push(r * Math.sin(phi) * Math.cos(theta), r * Math.sin(phi) * Math.sin(theta), r * Math.cos(phi));
   }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  return (
-    <primitive object={new THREE.Points(geometry, new THREE.PointsMaterial({ color: '#ffffff', size: 0.15, sizeAttenuation: true }))} />
-  );
-};
+  return new Float32Array(positions);
+})();
+
+const Stars = () => (
+  <points>
+    <bufferGeometry>
+      <bufferAttribute attach="attributes-position" args={[STAR_POSITIONS, 3]} />
+    </bufferGeometry>
+    <pointsMaterial color="#ffffff" size={0.15} sizeAttenuation />
+  </points>
+);
 
 const Scene = () => {
   const frame = useCurrentFrame();

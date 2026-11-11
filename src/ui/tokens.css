@@ -1,0 +1,85 @@
+/* Design tokens: colours, radius, spacing, type, motion. One source of truth. */
+:root {
+  color-scheme: dark;
+
+  /* Surfaces (dark glass) */
+  --bg: #050813;
+  --bg-2: #0a1024;
+  --surface: rgba(17, 24, 46, 0.74);
+  --surface-strong: rgba(12, 18, 36, 0.94);
+  --surface-press: rgba(255, 255, 255, 0.08);
+  --border: rgba(170, 186, 255, 0.16);
+  --border-strong: rgba(170, 186, 255, 0.34);
+  --scrim: rgba(3, 5, 12, 0.6);
+
+  /* Text */
+  --text: #eef2ff;
+  --text-2: #c3cbe6;
+  --text-3: #95a0c2;
+  --on-accent: #04121a;
+
+  /* Topic accents */
+  --anatomy: #2ee6c5;
+  --anatomy-2: #ff7a9a;
+  --space: #9b8cff;
+  --space-2: #5bb6ff;
+  --accent: var(--space);
+  --accent-2: var(--space-2);
+
+  /* Status */
+  --ok: #3ddc97;
+  --warn: #ffc857;
+  --danger: #ff6474;
+
+  /* Shape and spacing */
+  --radius-sm: 10px;
+  --radius: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 26px;
+  --radius-pill: 999px;
+  --gap-1: 4px;
+  --gap-2: 8px;
+  --gap-3: 12px;
+  --gap-4: 16px;
+  --gap-5: 24px;
+  --gap-6: 32px;
+  --tap: 48px;
+
+  /* Type (never below 15px) */
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, system-ui, sans-serif;
+  --fs-sm: 15px;
+  --fs-md: 16px;
+  --fs-lg: 18px;
+  --fs-xl: 22px;
+  --fs-2xl: 28px;
+  --fs-3xl: 36px;
+
+  /* Effects and motion */
+  --glass: blur(18px) saturate(140%);
+  --shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+  --t-fast: 160ms;
+  --t: 240ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Notch / home-indicator safe areas */
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+
+  /* Layers */
+  --z-hud: 10;
+  --z-sheet: 20;
+  --z-topbar: 30;
+  --z-toast: 40;
+  --z-overlay: 50;
+}
+
+.topic-anatomy {
+  --accent: var(--anatomy);
+  --accent-2: var(--anatomy-2);
+}
+.topic-space {
+  --accent: var(--space);
+  --accent-2: var(--space-2);
+}

@@ -2,7 +2,7 @@ import { Sun } from './Sun';
 import { Planet } from './Planet';
 import { OrbitLine } from './OrbitLine';
 import { AsteroidBelt } from './AsteroidBelt';
-import { PLANETS, SUN, AU_UNIT } from './solarSystemData';
+import { PLANETS, SUN } from './solarSystemData';
 
 interface SolarSystemProps {
   scaleMode: 'visual' | 'true';
@@ -10,7 +10,6 @@ interface SolarSystemProps {
   showLabels: boolean;
   selectedId: string | null;
   onSelect: (id: string) => void;
-  onFlyTo: () => void;
 }
 
 export function SolarSystem({
@@ -19,16 +18,10 @@ export function SolarSystem({
   showLabels,
   selectedId,
   onSelect,
-  onFlyTo,
 }: SolarSystemProps) {
   return (
     <group>
-      <Sun
-        scaleMode={scaleMode}
-        selected={selectedId === SUN.id}
-        onSelect={onSelect}
-        onFlyTo={onFlyTo}
-      />
+      <Sun scaleMode={scaleMode} selected={selectedId === SUN.id} onSelect={onSelect} />
 
       {PLANETS.map((body) => {
         const semiMajor =
@@ -49,7 +42,6 @@ export function SolarSystem({
               showLabels={showLabels}
               selected={body.id === selectedId}
               onSelect={onSelect}
-              onFlyTo={onFlyTo}
             />
           </group>
         );
@@ -59,7 +51,3 @@ export function SolarSystem({
     </group>
   );
 }
-
-// Exported so the camera/controls can compute reasonable max distances.
-export const MAX_VISUAL_DISTANCE = 34; // Pluto's visual distance ~30 + margin
-export const MAX_TRUE_DISTANCE = 39.482 * AU_UNIT + 40; // Pluto true + margin

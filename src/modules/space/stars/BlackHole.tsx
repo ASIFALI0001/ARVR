@@ -1,7 +1,10 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Text, Billboard } from '@react-three/drei';
+import { Billboard } from '@react-three/drei';
 import * as THREE from 'three';
+import { Text3D } from '../../../three/Text3D';
+import { createRng } from '../../../three/random';
+import { useQuality } from '../../../three/quality';
 
 // A black hole with a glowing accretion disk and a bright photon ring.
 // Distances/sizes are stylised — we prioritise a clear visual over realism.
@@ -12,95 +15,76 @@ const DISK_INNER = 1.7;
 const DISK_OUTER = 5.5;
 const PARTICLE_COUNT = 2500;
 
-// Custom shader-ish material for the accretion disk: we use a vertex-coloured
-// Points cloud so the inner part is hot blue/white and the outer part is cooler
-// orange/red, simulating real accretion-disk temperature gradients.
-function AccretionDisk() {
-  const positions = useMemo(() => {
-    const arr = new Float32Array(PARTICLE_COUNT * 3);
-    for (let i = 0; i < PARTICLE_COUNT; i++) {
-      // Place particles uniformly across an annulus, in the XZ plane with a
-      // slight vertical scatter to give the disk some thickness.
-      const t = Math.random();
-      const r = DISK_INNER + (DISK_OUTER - DISK_INNER) * Math.pow(t, 0.5);
-      const angle = Math.random() * Math.PI * 2;
-      const y = (Math.random() - 0.5) * 0.06 * (DISK_OUTER - r); // thinner outer
-      arr[i * 3] = Math.cos(angle) * r;
-      arr[i * 3 + 1] = y;
-      arr[i * 3 + 2] = Math.sin(angle) * r;
-    }
-    return arr;
-  }, []);
+interface Disk {
+  positions: Float32Array;
+  colors: Float32Array;
+  radii: Float32Array;
+  speeds: Float32Array;
+  startAngles: Float32Array;
+}
 
-  const colors = useMemo(() => {
-    const arr = new Float32Array(PARTICLE_COUNT * 3);
-    for (let i = 0; i < PARTICLE_COUNT; i++) {
-      const x = positions[i * 3];
-      const z = positions[i * 3 + 2];
-      const r = Math.sqrt(x * x + z * z);
+// A vertex-coloured points cloud: the hot inner disk is blue-white and the
+// cooler outer disk orange/red, like real accretion-disk temperature gradients.
+function AccretionDisk() {
+  const { particleScale } = useQuality();
+  const ref = useRef<THREE.Points>(null);
+  const spin = useRef<{ source: Disk | null; angles: Float32Array }>({ source: null, angles: new Float32Array(0) });
+
+  const disk = useMemo<Disk>(() => {
+    const rng = createRng(11);
+    const count = Math.round(PARTICLE_COUNT * particleScale);
+    const positions = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+    const radii = new Float32Array(count);
+    const speeds = new Float32Array(count);
+    const startAngles = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+      // Spread across an annulus in the XZ plane; the outer disk is thinner.
+      const r = DISK_INNER + (DISK_OUTER - DISK_INNER) * Math.pow(rng(), 0.5);
+      const angle = rng() * Math.PI * 2;
+      const y = (rng() - 0.5) * 0.06 * (DISK_OUTER - r);
+      positions.set([Math.cos(angle) * r, y, Math.sin(angle) * r], i * 3);
+      radii[i] = r;
+      startAngles[i] = angle;
+      speeds[i] = 1.2 / Math.pow(r, 1.5); // Keplerian: inner disk spins faster
       const t = (r - DISK_INNER) / (DISK_OUTER - DISK_INNER); // 0 inner → 1 outer
-      // Hot inner: white-blue; mid: orange-yellow; cool outer: deep red.
       if (t < 0.25) {
-        arr[i * 3] = 1; arr[i * 3 + 1] = 0.9; arr[i * 3 + 2] = 1; // white-blue
+        colors.set([1, 0.9, 1], i * 3); // white-blue
       } else if (t < 0.6) {
         const k = (t - 0.25) / 0.35;
-        arr[i * 3] = 1;
-        arr[i * 3 + 1] = 0.9 - k * 0.4;
-        arr[i * 3 + 2] = 1 - k * 0.95;
+        colors.set([1, 0.9 - k * 0.4, 1 - k * 0.95], i * 3);
       } else {
         const k = (t - 0.6) / 0.4;
-        arr[i * 3] = 1 - k * 0.3;
-        arr[i * 3 + 1] = 0.5 - k * 0.35;
-        arr[i * 3 + 2] = 0.05;
+        colors.set([1 - k * 0.3, 0.5 - k * 0.35, 0.05], i * 3);
       }
     }
-    return arr;
-  }, [positions]);
-
-  // Keplerian rotation speeds per particle, so the inner disk spins faster.
-  const speeds = useMemo(() => {
-    const arr = new Float32Array(PARTICLE_COUNT);
-    for (let i = 0; i < PARTICLE_COUNT; i++) {
-      const x = positions[i * 3];
-      const z = positions[i * 3 + 2];
-      const r = Math.sqrt(x * x + z * z);
-      // omega = sqrt(GM/r^3); stylised constant.
-      arr[i] = 1.2 / Math.pow(r, 1.5);
-    }
-    return arr;
-  }, [positions]);
-
-  const ref = useRef<THREE.Points>(null);
-  const angles = useRef<Float32Array>(new Float32Array(PARTICLE_COUNT));
-  // Initialise angles from current positions so the disk starts looking right.
-  useMemo(() => {
-    for (let i = 0; i < PARTICLE_COUNT; i++) {
-      const x = positions[i * 3];
-      const z = positions[i * 3 + 2];
-      angles.current[i] = Math.atan2(z, x);
-    }
-  }, [positions]);
+    return { positions, colors, radii, speeds, startAngles };
+  }, [particleScale]);
 
   useFrame((_, delta) => {
-    if (!ref.current) return;
-    const posAttr = ref.current.geometry.getAttribute('position') as THREE.BufferAttribute;
-    const a = angles.current;
-    const s = speeds;
-    for (let i = 0; i < PARTICLE_COUNT; i++) {
-      a[i] += s[i] * delta;
-      const r = Math.sqrt(posAttr.getX(i) ** 2 + posAttr.getZ(i) ** 2);
-      // The radius doesn't change (stable circular orbits); only the angle does.
-      posAttr.setX(i, Math.cos(a[i]) * r);
-      posAttr.setZ(i, Math.sin(a[i]) * r);
+    const points = ref.current;
+    if (!points) return;
+    const s = spin.current;
+    if (s.source !== disk) {
+      s.angles = disk.startAngles.slice();
+      s.source = disk;
     }
-    posAttr.needsUpdate = true;
+    const attr = points.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const arr = attr.array as Float32Array;
+    for (let i = 0; i < s.angles.length; i++) {
+      const a = (s.angles[i] += disk.speeds[i] * delta);
+      const r = disk.radii[i];
+      arr[i * 3] = Math.cos(a) * r;
+      arr[i * 3 + 2] = Math.sin(a) * r;
+    }
+    attr.needsUpdate = true;
   });
 
   return (
-    <points ref={ref}>
+    <points ref={ref} key={disk.radii.length}>
       <bufferGeometry>
-        <bufferAttribute attach="attributes-position" args={[positions, 3]} />
-        <bufferAttribute attach="attributes-color" args={[colors, 3]} />
+        <bufferAttribute attach="attributes-position" args={[disk.positions, 3]} />
+        <bufferAttribute attach="attributes-color" args={[disk.colors, 3]} />
       </bufferGeometry>
       <pointsMaterial size={0.1} sizeAttenuation vertexColors transparent opacity={0.95} depthWrite={false} blending={THREE.AdditiveBlending} />
     </points>
@@ -130,12 +114,13 @@ function EventHorizon() {
 // Background stars for context.
 function BackgroundStars() {
   const positions = useMemo(() => {
+    const rng = createRng(21);
     const count = 3000;
     const arr = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
-      const r = 80 + Math.random() * 20;
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(2 * Math.random() - 1);
+      const r = 80 + rng() * 20;
+      const theta = rng() * Math.PI * 2;
+      const phi = Math.acos(2 * rng() - 1);
       arr[i * 3] = r * Math.sin(phi) * Math.cos(theta);
       arr[i * 3 + 1] = r * Math.cos(phi);
       arr[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
@@ -160,11 +145,10 @@ export default function BlackHole() {
       <EventHorizon />
       <PhotonRing />
       <AccretionDisk />
-      <pointLight position={[0, 0, 0]} intensity={0} />
       <Billboard position={[0, DISK_OUTER + 1.5, 0]}>
-        <Text fontSize={0.9} color="#ffe08a" anchorX="center" anchorY="bottom" outlineWidth={0.05} outlineColor="#000000">
+        <Text3D fontSize={0.9} color="#ffe08a" anchorX="center" anchorY="bottom" outlineWidth={0.05} outlineColor="#000000">
           Black Hole
-        </Text>
+        </Text3D>
       </Billboard>
     </group>
   );

@@ -1,7 +1,7 @@
 {
-  "name": "solar-system-vr",
+  "name": "eduxr",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,13 +9,17 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "remotion:studio": "remotion studio remotion/index.ts",
-    "remotion:render": "remotion render remotion/index.ts SolarSystemVideo public/preview.mp4 --gl=angle"
+    "remotion:render": "remotion render remotion/index.ts SolarSystemVideo public/preview.mp4 --gl=angle",
+    "textures": "node scripts/optimize-textures.mjs",
+    "analyze": "vite build --mode analyze"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.4.2",
     "@react-three/xr": "^6.6.28",
     "@types/three": "^0.182.0",
+    "detect-gpu": "5.0.70",
+    "qrcode": "1.5.4",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "three": "^0.182.0"
@@ -25,6 +29,7 @@
     "@remotion/cli": "^4.0.448",
     "@remotion/three": "^4.0.448",
     "@types/node": "^24.10.1",
+    "@types/qrcode": "1.5.6",
     "@types/react": "^19.2.5",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-basic-ssl": "^2.1.0",
@@ -34,6 +39,8 @@
     "eslint-plugin-react-refresh": "^0.4.24",
     "globals": "^16.5.0",
     "remotion": "^4.0.448",
+    "rollup-plugin-visualizer": "7.1.1",
+    "sharp": "0.35.5",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.46.4",
     "vite": "^7.2.4"
