@@ -21,7 +21,7 @@ _How it was checked: I read every file in `src/`, ran `npm install`, `npm run bu
 ## 2. Build and lint
 
 - `npm install`: OK (431 packages).
-- `npm run build`: **passes**, but everything is in **one 1.54 MB JS chunk (437 KB gzip)**, so the home screen downloads every module and all of three.js. The build also emits **~7 MB of WebXR-emulator chunks** (`emulate` + five "room" scenes) from @react-three/xr. They only load on `localhost`, but a PWA would precache them.
+- `npm run build`: **passes**, but everything is in **one 1.54 MB JS chunk (437 KB gzip)**, so the home screen downloads every module and all of three.js. The build also emits **~6 MB of WebXR-emulator chunks** (`emulate` + five "room" scenes) from @react-three/xr. They only load on `localhost`, but a PWA would precache them.
 - `npm run lint`: **fails with 59 errors and 1 warning**, all in existing code. None needs a visible behaviour change to fix:
 
 | Count | Rule | Cause |
@@ -70,7 +70,7 @@ _How it was checked: I read every file in `src/`, ran `npm install`, `npm run bu
 
 ## 6. Risks I verified (so later phases don't guess)
 
-1. **MindAR 1.2.5 (the latest release, from Jan 2024) does not work with three 0.182 as-is.** Its three.js wrapper imports `sRGBEncoding`, which three has removed. The npm package also depends on the native `canvas` module (no prebuilt binary for Node 22 on Windows), so `npm install mind-ar` may fail here and on Vercel. → Vendor MindAR's browser build (MIT licence) and drive its `Controller` ourselves (§7).
+1. **MindAR 1.2.5 (the latest release, from Jan 2024) does not work with three 0.182 as-is.** Its three.js wrapper imports `sRGBEncoding`, which three has removed. The npm package also depends on the native `canvas` 2.x module, whose Windows prebuilds stop at Node 21 (this machine runs Node 22), so `npm install mind-ar` would need a native source build and may fail here and on CI. → Vendor MindAR's browser build (MIT licence) and drive its `Controller` ourselves (§7).
 2. **Labels break offline.** troika (drei `<Text>`) downloads its default font from `cdn.jsdelivr.net` at runtime, so every 3D label vanishes without internet. `detect-gpu` also fetches its benchmark data from `unpkg.com`. → Self-host both (the font file and the 16 benchmark JSONs, 713 KB).
 3. **@react-three/xr 6.6.28 API** (read from the installed source): `useXRHitTest`, `useXRRequestHitTest`, `XRDomOverlay`, `useXRAnchor`, `IfInSessionMode` exist. Store options `hitTest`, `domOverlay`, `anchors` default to on (as optional features). `offerSession` defaults to `true` (we will turn it off). The emulator auto-loads only on `localhost`.
 4. **Z-Anatomy layer files are cumulative.** The AR-Anatomy Unity folders show OBJ+MTL exports named `Layer1-4` (myology), `Layer1-6` (neurology), `Layers1-7` (splanchnology), and their MTLs repeat Bone/Cartilage. Stacking them would draw the skeleton up to 4 times (z-fighting, wasted triangles). → The pipeline splits by material and keeps each structure once.
