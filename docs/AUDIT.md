@@ -83,6 +83,7 @@ _How it was checked: I read every file in `src/`, ran `npm install`, `npm run bu
    **Demo phones:** the iQOO Neo10 is on Google's ARCore supported-devices list (with Depth API), so AR Place works in Chrome there. The iPhone 16 gets Marker AR plus AR Quick Look (Apple's own "place in room" viewer, via a `.usdz` file).
 8. **HTTPS on the LAN** uses a self-signed certificate. Camera, gyro and WebXR work after accepting the warning, but the service worker (PWA/offline) will not register. → Test PWA/offline on the deployed URL.
 9. **Heaviest scene:** all 6 anatomy systems (≤ 600k triangles) with see-through layers. Needs real-phone measurement in Phase 2.
+   **Update (Phase 2):** 590k triangles in 6 meshes; "X-ray: everything" draws 11 calls per frame. Frame rate to be confirmed on the iQOO Neo 10 and iPhone 16. Pipeline and numbers: [MODELS.md](MODELS.md).
 10. **Licences.** Z-Anatomy is CC BY-SA 4.0, so our optimised GLBs stay CC BY-SA and are credited. Solar System Scope textures are CC BY 4.0. MindAR is MIT.
 
 ## 7. Plan: architecture and key decisions

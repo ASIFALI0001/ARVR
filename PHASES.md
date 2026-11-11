@@ -1,13 +1,13 @@
 # Project Progress — EduXR (Anatomy + Solar System)
 
-Overall: 2 / 8 phases done (25%)
-[█████░░░░░░░░░░░░░░░] 25%
+Overall: 3 / 8 phases done (38%)
+[████████░░░░░░░░░░░░] 38%
 
 | Phase | Name | Status | Completed on |
 |---|---|---|---|
 | 0 | Audit + plan | ✅ Done | 2026-11-11 |
 | 1 | Mobile foundation | ✅ Done | 2026-11-11 |
-| 2 | Anatomy module | ⬜ Not started | — |
+| 2 | Anatomy module | ✅ Done | 2026-11-12 |
 | 3 | AR — Place in Room | ⬜ Not started | — |
 | 4 | AR — Marker | ⬜ Not started | — |
 | 5 | Magic Window + Cardboard VR | ⬜ Not started | — |
@@ -77,34 +77,34 @@ Existing modules on phones (logic and data kept)
 - [x] Touch hints instead of desktop hints. Changed: the headset "Enter VR" button is removed for now (neither demo phone supports it); it returns in Phase 5, shown only when a headset is detected.
 - [x] `npm run lint` + `npm run build` clean, screenshots in `screenshots/phase1/`, redeploy, PHASES.md updated, commit
 
-## Phase 2 — Anatomy module  ⬜
-Model pipeline
+## Phase 2 — Anatomy module  ✅
+Model pipeline (full report: [docs/MODELS.md](docs/MODELS.md))
 - [x] 6 Sketchfab glTF zips in `raw-models/` (verified)
 - [x] 6 "Original format" zips downloaded; the OBJ keeps part names (checked Splanchnology: 322 named objects like `Frontal_bone`, `Mandible`)
-- [ ] Part names: clean up OBJ names (`Parietal_bone.r_Generated_Mesh_From_X3D.642` → "Parietal bone (right)") and use them for tap-to-identify
-- [ ] Inspection report per system: size, mesh / triangle / material counts, units, up-axis, name quality
-- [ ] Split by material and keep each structure once (layer files repeat the skeleton)
-- [ ] `scripts/build-models.mjs`: unzip glTF → dedup / prune / weld, merge per system, simplify (ratio tests with before/after renders), meshopt + quantize
-- [ ] Budgets met: ≤ 150k triangles and ≤ 4 MB per system; ≤ 600k triangles with everything on
-- [ ] All systems aligned (same origin, scale, up-axis); overlay check renders
-- [ ] `scripts/extract-names.mjs` → part-name JSON per system (for tap-to-identify)
-- [ ] Meshopt decoder works offline; README section on rebuilding the models
-- [ ] Fallback: the primitive `HumanBodyModel` is used if models are missing
+- [x] Part names cleaned and used for tap-to-identify: `Parietal_bone.r_Generated_Mesh_From_X3D.642` → "Parietal bone (right)", `T8` → "8th thoracic vertebra (T8)", typos fixed ("deltoid uscle"), mirrored copies with the wrong side fixed by position, midline bones without a side → **2,551 readable names**
+- [x] Inspection report per system (before converting anything): file size, objects, triangles, vertices, materials, size → metres, Y up, body faces +Z; 19.0 M triangles downloaded, 13.1 M unique
+- [x] Split by material and keep each structure once (the files repeat the skeleton 4×). Changed: each (object, material) pair is a piece, so muscles keep white tendons and the skull keeps its sutures
+- [x] `scripts/build-models.mjs` (+ `scripts/inspect-models.mjs`): OBJ → names → dedup / weld → simplify → merge per system → quantize + meshopt. Changed: uses the OBJ downloads (the glTF ones have no names); every piece is simplified with the same absolute error (meshoptimizer), shared edges locked so muscle and tendon still meet; before/after renders made for all 6 systems
+- [x] Budgets met: skeleton 130k / muscles 139k / nerves 100k / vessels 108k / organs 74k / attachments 40k triangles = **590k with everything on**; 0.17–0.74 MB per system, **2.7 MB in total** (from 1.4 GB of OBJ)
+- [x] All systems aligned (one shared origin: the skeleton's feet on y = 0, same scale and axes); overlay check renders (x-ray of 5 systems)
+- [x] `scripts/extract-names.mjs` → [docs/anatomy-part-names.md](docs/anatomy-part-names.md) + checks that every info card still matches real parts. Changed: the part table (`public/models/anatomy/parts.json`: name, tissue, triangle range, centre per part) is written by build-models
+- [x] Meshopt decoder works offline (three.js' decoder with bundled WASM; checked: zero requests to other sites); README section on rebuilding the models
+- [x] Fallback: the primitive `HumanBodyModel` is shown if the models are missing (tested by blocking the part table and a model)
 
-Module
-- [ ] `anatomyData.ts`: ~40 key structures with simple facts
-- [ ] Load each system on first toggle, cache it, spinner on its chip
-- [ ] System chips (show/hide, overlay mode) with opacity sliders; clean "x-ray" look for see-through layers
-- [ ] Next / Previous system stepper with title + 2-line description
-- [ ] Tap a part → glow highlight + bottom-sheet info card (tap vs drag, haptic)
-- [ ] Labels mode: 3D text with leader lines, always facing the camera (works in XR)
-- [ ] Explode slider (organs move outward)
-- [ ] Search box: camera flies to the part and highlights it
-- [ ] Materials: ivory bone, deep-red muscle, yellow nerves, red arteries / blue veins, natural organ colours
-- [ ] "Physiology animations" links: Beating Heart, Lungs, Brain, Digestion
-- [ ] Z-Anatomy credit (CC BY-SA 4.0) in README
-- [ ] Performance check: < 150 draw calls, FPS on the Medium tier
-- [ ] `npm run lint` + `npm run build` clean, screenshots in `screenshots/phase2/`, redeploy, PHASES.md updated, commit
+Module (`#/anatomy/atlas`)
+- [x] `anatomyData.ts`: **76** key structures (more than the ~40 planned) with simple facts; 37 of them have a 3D label
+- [x] Load each system on first toggle, cache it, spinner on its chip
+- [x] System chips (One at a time / Overlay) with opacity sliders per system; clean "x-ray" look (depth pre-pass + bright outlines), "X-ray: everything" preset
+- [x] Next / Previous system stepper with title + 2-line description
+- [x] Tap a part → pulsing glow + bottom-sheet info card (tap vs drag, haptic); the glow also shows through see-through layers
+- [x] Labels mode: 3D text with leader lines, always facing the camera, constant size on screen, tappable (works in XR)
+- [x] Explode slider (organs move outward)
+- [x] Search box (all 2,551 parts + the 76 key structures): camera flies to the part and highlights it; outer layers turn see-through if it is hidden inside them
+- [x] Materials: ivory bone, deep-red muscle, white tendons, yellow nerves, red arteries / blue veins, natural organ colours (47 tissue colours; the pulmonary arteries are blue because they carry oxygen-poor blood)
+- [x] "Physiology animations" links: Beating Heart, Lungs, Brain, Digestion (from the info cards)
+- [x] Z-Anatomy credit (CC BY-SA 4.0) in README and in the Atlas help sheet (Credits screen in Phase 6)
+- [x] Performance check: **11 draw calls** with 5 systems in x-ray (target < 150), ≤ 590k triangles. Changed: real FPS can only be measured on your phones (the emulator renders in software) → see the test steps below
+- [x] `npm run lint` + `npm run build` clean (0 errors, 0 warnings), screenshots in `screenshots/phase2/`, redeploy, PHASES.md updated, commit
 
 ## Phase 3 — AR Place in Room  ⬜
 - [ ] XR store set up: hit-test, DOM overlay, anchors if available, `offerSession` off
@@ -174,18 +174,21 @@ Module
 - [ ] Final deploy + screenshots in `screenshots/phase7/`
 
 ## Notes / blockers
-- **Waiting on you:** your OK to start Phase 2 (everything it needs is downloaded).
+- **Waiting on you:** test the Anatomy Atlas on both phones (steps below), then your OK to start Phase 3 (AR Place in Room).
 - **GitHub + deploy:** your repo is https://github.com/ASIFALI0001/ARVR (branch `main`). Every push to `main` deploys to https://eduxr-delta.vercel.app automatically. Your teammate's repo stays as remote `upstream` (fetch-only).
-- **Anatomy models:** all 12 zips are in `EDVR\raw-models\` (6 glTF + 6 original OBJ). The original Google Drive link is dead; the Sketchfab pages are in [docs/AUDIT.md](docs/AUDIT.md).
-- **Bundle (Phase 1 build, gzip):** home screen ≈ 77 KB in total (HTML + CSS + app shell + React). Opening the first 3D screen adds three.js + R3F ≈ 294 KB once, then 3–17 KB per module.
+- **Anatomy models:** all 12 zips are in `EDVR\raw-models\` (6 glTF + 6 original OBJ; git-ignored). The original Google Drive link is dead; the Sketchfab pages are in [docs/AUDIT.md](docs/AUDIT.md). The built phone models (2.7 MB) are in `public/models/anatomy/` and are committed.
+- **Bundle (Phase 2 build, gzip):** home screen ≈ 77 KB in total (HTML + CSS + app shell + React). Opening the first 3D screen adds three.js + R3F ≈ 305 KB once, then 3–17 KB per module; the Anatomy Atlas is 40 KB plus 0.2–0.8 MB per body system, downloaded when that system is first shown.
 - **Defaults in use** (you didn't object): name "EduXR — Anatomy & Space"; dark glass UI with teal accents (anatomy) and violet accents (space); keep `brain.jpg`, put the heart on a sharper marker card, replace the iStock body image with a render of our own Z-Anatomy model.
 - **Phone checks done in emulation only:** layouts, taps and errors were checked on iPhone 16 / iQOO Neo 10 screen sizes in Chrome. Real-phone feel (smoothness, gyro, Safari quirks) needs your test below.
 
 ## How to test the last finished phase on my phone
-Phase 1 (mobile foundation) is live at **https://eduxr-delta.vercel.app**. Open it on the iQOO Neo 10 (Chrome) and the iPhone 16 (Safari), or scan `ARVR/screenshots/phase0-deploy/open-on-phone-qr.png`.
-1. **Home:** scroll down, tap **How to view** (it lists which view modes your phone supports), then open each topic.
-2. **Solar System:** tap a planet → it flies there and shows an info sheet; tap **Fly here / Overview**; try the speed buttons and the sliders button (Controls); rotate with one finger, pinch to zoom. Turn the phone sideways.
-3. **Human Body Explorer:** switch layers on and off (Whole body), tap an organ, swipe the tab strip to Heart / Brain / Digestion and play the animations.
-4. **Eclipses:** drag the Moon around Earth — the camera must stay still. **Day & Night:** tap **Animate**.
-5. Use the phone's **Back** gesture/button: it goes back one screen. The screen should not dim while you are in a 3D screen. On the iQOO, try the full-screen button.
-6. Tell me anything that feels slow, small or confusing.
+Phase 2 (Anatomy Atlas) is live at **https://eduxr-delta.vercel.app/#/anatomy/atlas**. Open it on the iQOO Neo 10 (Chrome) and the iPhone 16 (Safari), or go Home → **Human Anatomy** → **Anatomy Atlas**. Use Wi-Fi the first time (2.7 MB of models in total, each system loads when you first show it).
+1. **Skeleton** appears first. Turn it with one finger, pinch to zoom, drag with two fingers to move. **Tap a bone** → it glows and a card shows its name (try the skull, a rib, the femur).
+2. Tap **›** in the bottom card to step through the 6 systems (Muscles, Nerves, Heart & vessels, Organs, Attachments). The first time, each chip shows a spinner while it downloads.
+3. Tap the **labels** button (second icon at the bottom): key parts get labels with lines. Tap a label to open its card.
+4. Go to **Organs**, tap the **explode** button (third icon) and drag the slider: the organs move apart. Tap the liver or a lung.
+5. Tap the **layers** button (first icon) → **X-ray: everything**. All systems stack; the muscles and bones turn see-through. Turn the body around.
+6. Tap **search** (magnifier) → type *heart* → tap **Heart**: the camera flies to it and it glows. In its card, tap **Beating Heart** to open the animation.
+7. **Smoothness check (important):** with X-ray: everything on, turn the body quickly. Tell me if it stutters on either phone (if it does, `?tier=low` makes it lighter: `https://eduxr-delta.vercel.app/?tier=low#/anatomy/atlas`).
+8. Turn the phone sideways: the bottom card and buttons go into one row.
+9. Tell me anything that feels slow, small or confusing, or any part name that looks wrong.

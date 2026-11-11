@@ -16,6 +16,8 @@ npm run preview    # serve the build (HTTPS)
 npm run lint       # must stay at 0 errors / 0 warnings
 npm run analyze    # build + bundle treemap → stats.html
 npm run textures   # rebuild the WebP textures from assets-src/textures
+npm run models:build   # rebuild the anatomy models (needs the raw downloads, see below)
+npm run models:names   # list all part names + check the anatomy info cards
 ```
 
 ### Test on your phone
@@ -45,14 +47,26 @@ src/
   hooks/                 wake lock, full screen, page visibility, media queries
   pages/                 Home (+ desktop QR code)
   modules/
-    anatomy/             Human Anatomy hub (the Z-Anatomy 3D atlas arrives in Phase 2)
+    anatomy/             Human Anatomy hub + Anatomy Atlas (Z-Anatomy models, info cards in anatomyData.ts)
     physiology/          Human Body Explorer: 8 views (whole body … scale zoom)
     space/               Solar System, Day & Night, Eclipses, Stars & Beyond
-public/                  textures (WebP), label font, GPU benchmark data
+public/                  textures (WebP), label font, GPU benchmark data, models/anatomy (6 GLB + parts.json)
 assets-src/              original full-size textures (not deployed)
+scripts/                 texture + anatomy model pipelines (inspect-models, build-models, extract-names)
+raw-models/              the big Z-Anatomy downloads (git-ignored, not deployed)
 ```
 
 ## Modules
+
+### Anatomy Atlas
+The real 3D anatomy atlas **Z-Anatomy**, prepared for phones: six body systems (skeleton, muscles, nervous system, heart & blood vessels, organs, muscle attachments) with about 2,500 named parts, all lined up on the same body.
+- **Systems:** coloured chips switch systems on and off: *One at a time* or *Overlay* (stack them like the layers of the body). A stepper at the bottom walks through the systems with a short explanation.
+- **See-through layers:** an opacity slider per system with a clean x-ray look (only the outline of a faded layer stays visible), plus an "X-ray: everything" preset.
+- **Tap any part** to see its name; 76 key structures (heart, femur, liver, cerebrum, …) have an info card with facts, and the heart, lungs, brain and digestive organs link to their physiology animations.
+- **Labels:** 3D labels with leader lines for the key parts of the current system. They always face the camera and stay readable at any zoom (they work in AR/VR too).
+- **Explode:** a slider pulls the organs apart.
+- **Search:** find any part by name; the camera flies to it and it lights up (outer layers turn see-through when it is hidden inside them).
+- **Phone-friendly:** each system is one mesh (one draw call; about a dozen draw calls with everything on), downloaded only when first shown (0.2–0.8 MB each, 2.7 MB for all six) and then kept in memory. Nothing comes from a CDN (the decoder is bundled); full offline mode arrives with the PWA in Phase 6. If the models cannot load, a simple body is shown instead.
 
 ### Solar System
 The Sun, 8 planets, Pluto and major moons with NASA-based textures, bump maps, Earth's clouds and Saturn/Uranus rings. Elliptical orbits with real eccentricity (Kepler's equation), real orbital periods, axial tilts and rotation periods, plus an instanced asteroid belt. Switch between *Visual* (compressed) and *True scale* (1 AU = 8 units). Speed buttons and a time slider fast-forward the orbits. Tap any body to fly to it, follow it and read about it.
@@ -79,13 +93,25 @@ A 3D human figure built from simple shapes, with 8 views:
 - **Cross-section:** an MRI-style cutting plane through the body.
 - **Scale Zoom:** from the whole body (~1.7 m) down to DNA (~2 nm).
 
+## Anatomy models: how they are made
+
+The Z-Anatomy downloads are 19 million triangles (1.4 GB of OBJ files). A Node pipeline turns them into six phone models of 40k–140k triangles each (590k in total, 2.7 MB), keeping every part's name:
+
+1. Download the six Z-Anatomy *Original format* zips from Sketchfab into `raw-models/` (links in [docs/AUDIT.md](docs/AUDIT.md)).
+2. `npm run models:inspect` → unzips them and reports what is inside.
+3. `npm run models:build` → cleans the names, removes repeated structures, simplifies every part with the same error (meshoptimizer), merges each system into one mesh, compresses (quantization + meshopt) → `public/models/anatomy/`.
+4. `npm run models:names` → lists all part names and checks the info cards.
+
+Details, numbers and before/after comparisons: [docs/MODELS.md](docs/MODELS.md).
+
 ## Credits & licences
 
 - Planet and sky textures: **Solar System Scope** (https://www.solarsystemscope.com/textures/), **CC BY 4.0**, based on NASA data. Earth night lights from the same source.
 - Additional Earth maps from the **three.js** example textures (MIT).
 - 3D label font: **Inter** by Rasmus Andersson, **SIL Open Font License 1.1** (`public/fonts/OFL.txt`).
 - GPU benchmark data: **detect-gpu** by pmndrs (MIT).
-- Anatomy models (Phase 2): **Z-Anatomy** (https://www.z-anatomy.com/), **CC BY-SA 4.0**, based on BodyParts3D.
+- Anatomy models: **Z-Anatomy** (https://www.z-anatomy.com/), **CC BY-SA 4.0**, based on BodyParts3D by the Database Center for Life Science (DBCLS). The simplified models and part table in `public/models/anatomy/` are adaptations and are shared under the same licence (CC BY-SA 4.0).
+- Model tools: **meshoptimizer** and **glTF Transform** (MIT); the app decodes the models with three.js' meshopt decoder (MIT).
 - Astronomical data: NASA Planetary Fact Sheet, JPL Horizons, the IAU and standard star catalogues.
 
 ## Stack
