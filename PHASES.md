@@ -14,19 +14,27 @@ Overall: 0 / 8 phases done (0%)
 | 6 | Demo polish | ⬜ Not started | — |
 | 7 | QA pass + DEMO.md | ⬜ Not started | — |
 
-Audit findings and the architecture plan: [docs/AUDIT.md](docs/AUDIT.md).
+Live app: **https://eduxr-delta.vercel.app** · Audit + architecture plan: [docs/AUDIT.md](docs/AUDIT.md) · Screenshots: `ARVR/screenshots/<phase>/` (next to this repo folder)
+
+Demo phones: **iQOO Neo 10** (Android, ARCore supported → all 5 view modes) and **iPhone 16** (3D, Magic Window, Cardboard, AR Marker + AR Quick Look; iPhone has no WebXR AR).
 
 ## Phase 0 — Audit + plan  🔄
 - [x] Cloned EDVR, created branch `phone-xr` (from `main` @ `3f03d2f`)
 - [x] Cloned AR-Anatomy next to it as a read-only reference (not built)
 - [x] Read the whole `src/` tree
 - [x] Ran `npm install` + `npm run build` (build passes; lint has 59 existing errors)
-- [x] Measured the current build in Pixel 7 / iPhone 14 emulation (portrait + landscape)
+- [x] Measured the current build in phone emulation (portrait + landscape)
 - [x] Checked library APIs in the installed source: @react-three/xr 6.6.28, MindAR 1.2.5, troika fonts, detect-gpu, R3F disposal
 - [x] Wrote the audit → `docs/AUDIT.md`
 - [x] Created `PHASES.md`
 - [x] Added `raw-models/` to `.gitignore` (so the big model files never get committed)
-- [ ] Your OK on the plan + answers to the open questions
+- [x] Your answers: demo phones = iQOO Neo 10 + iPhone 16; GitHub = ASIFALI0001; deploy with your Vercel
+- [x] Checked the phones: the iQOO Neo10 is on Google's ARCore list (AR Place works); the iPhone 16 has no WebXR AR (→ AR Marker + AR Quick Look)
+- [x] Git: commits authored as `asifali0001`; the teammate repo is kept as remote `upstream` with push disabled
+- [x] Baseline deploy of the original app (no fixes yet): https://eduxr-delta.vercel.app (Vercel project `eduxr`, `vercel.json`, `.vercelignore`)
+- [x] Screenshots folder `ARVR/screenshots/` (`phase0-before/`, `phase0-deploy/` + QR code)
+- [x] Google Drive model link is dead (404) → exact Sketchfab glTF links ready (see Notes)
+- [ ] Your OK to start Phase 1
 
 ## Phase 1 — Mobile foundation  ⬜
 Tooling
@@ -34,7 +42,9 @@ Tooling
 - [ ] Code splitting: `React.lazy` per module, separate three/R3F chunk, bundle report (`rollup-plugin-visualizer`)
 - [ ] Keep the WebXR emulator out of production builds (dev only)
 - [ ] Self-host the 3D label font and the detect-gpu benchmark data (offline)
-- [ ] Deploy config (Vercel + Netlify + GitHub Pages `base`) and written steps; first preview deploy (needs your Vercel login)
+- [x] Vercel project `eduxr` + `vercel.json` (done in Phase 0)
+- [ ] Netlify + GitHub Pages fallback config (correct `base`) and written deploy steps in the README
+- [ ] Push to your new GitHub repo and connect it to Vercel (auto-deploy on every push), once you've created the repo
 
 App shell
 - [ ] `APP_NAME` constant ("EduXR — Anatomy & Space"), page title, rename in UI
@@ -60,13 +70,13 @@ Existing modules on phones (keep logic and data)
 - [ ] Day/Night, Eclipses, Stars & Beyond and the 8 body sub-views: panels pinned to the screen (bottom sheet / top bar)
 - [ ] Bug fixes: Stars autoplay timers, Day/Night per-frame `setState` + leaked lines, Moon drag rotating the camera, tap vs drag, overlapping headers, objects created during render
 - [ ] Desktop hints replaced by touch hints; "Enter VR" only when a headset is really supported
-- [ ] `npm run lint` + `npm run build` clean, phone screenshots checked, PHASES.md updated, commit
+- [ ] `npm run lint` + `npm run build` clean, screenshots in `screenshots/phase1/`, redeploy, PHASES.md updated, commit
 
 ## Phase 2 — Anatomy module  ⬜
-Model pipeline (needs `raw-models/` from Google Drive)
-- [ ] Inspection report per system: format, size, mesh / triangle / material counts, units, up-axis, name quality
+Model pipeline (needs the 6 Sketchfab glTF zips in `raw-models/`)
+- [ ] Inspection report per system: size, mesh / triangle / material counts, units, up-axis, name quality
 - [ ] Split by material and keep each structure once (layer files repeat the skeleton)
-- [ ] `scripts/build-models.mjs`: OBJ → glTF, dedup / prune / weld, merge per system, simplify (ratio tests with before/after renders), meshopt + quantize
+- [ ] `scripts/build-models.mjs`: unzip glTF → dedup / prune / weld, merge per system, simplify (ratio tests with before/after renders), meshopt + quantize
 - [ ] Budgets met: ≤ 150k triangles and ≤ 4 MB per system; ≤ 600k triangles with everything on
 - [ ] All systems aligned (same origin, scale, up-axis); overlay check renders
 - [ ] `scripts/extract-names.mjs` → part-name JSON per system (for tap-to-identify)
@@ -86,11 +96,11 @@ Module
 - [ ] "Physiology animations" links: Beating Heart, Lungs, Brain, Digestion
 - [ ] Z-Anatomy credit (CC BY-SA 4.0) in README
 - [ ] Performance check: < 150 draw calls, FPS on the Medium tier
-- [ ] `npm run lint` + `npm run build` clean, phone test, PHASES.md updated, commit
+- [ ] `npm run lint` + `npm run build` clean, screenshots in `screenshots/phase2/`, redeploy, PHASES.md updated, commit
 
 ## Phase 3 — AR Place in Room  ⬜
 - [ ] XR store set up: hit-test, DOM overlay, anchors if available, `offerSession` off
-- [ ] Shown only when `immersive-ar` is supported; on iPhone, hidden with a pointer to AR Marker
+- [ ] Shown only when `immersive-ar` is supported; on iPhone, hidden with a pointer to AR Marker / AR Quick Look
 - [ ] Reticle (soft ring + pulse) and "Move your phone slowly to find a surface" hint
 - [ ] Tap to place, scale-up drop animation, contact shadow
 - [ ] Gestures: drag = move on the surface, pinch = scale (0.1×–3×), twist = rotate
@@ -99,9 +109,9 @@ Module
 - [ ] Solar System: ~1 m tabletop model floating above the surface, orbits keep running, tap a planet for its info card, "Walk inside" (Sun in the middle of the room), no starfield, true scale disabled
 - [ ] Physiology animations can also be placed
 - [ ] Failure paths: camera denied, ARCore missing, session ended by the OS, page backgrounded → friendly message + back to 3D
-- [ ] Desktop smoke test with the WebXR emulator; list of what must be tested on a real phone
-- [ ] (Optional) iOS AR Quick Look button with a pre-exported `.usdz`
-- [ ] `npm run lint` + `npm run build` clean, phone test, PHASES.md updated, commit
+- [ ] Desktop smoke test with the WebXR emulator; list of what must be tested on the iQOO Neo 10
+- [ ] iPhone 16: "View in your room" button using AR Quick Look with pre-exported `.usdz` files (anatomy model + solar system)
+- [ ] `npm run lint` + `npm run build` clean, screenshots in `screenshots/phase3/`, redeploy, PHASES.md updated, commit
 
 ## Phase 4 — AR Marker  ⬜
 - [ ] Vendor MindAR's browser build (MIT); drive its `Controller` with our own three.js/R3F code (its three wrapper does not work with three 0.182)
@@ -113,7 +123,7 @@ Module
 - [ ] Camera and renderer fully stopped on exit
 - [ ] Camera permission denied → message + back to 3D
 - [ ] Printable A4 markers page in `public/markers/`
-- [ ] `npm run lint` + `npm run build` clean, test on Android + iPhone, PHASES.md updated, commit
+- [ ] `npm run lint` + `npm run build` clean, test on iQOO Neo 10 + iPhone 16, screenshots in `screenshots/phase4/`, redeploy, PHASES.md updated, commit
 
 ## Phase 5 — Magic Window + Cardboard VR  ⬜
 - [ ] Gyro controls: iOS "Enable motion" button, smoothing, Recenter button, touch-drag still works
@@ -124,7 +134,7 @@ Module
 - [ ] Rotate-to-landscape prompt, fullscreen + wake lock, "Tap anywhere to exit VR" hint
 - [ ] Physiology animations work in both modes
 - [ ] Cardboard ≥ 45 fps (lower the quality tier automatically in stereo)
-- [ ] `npm run lint` + `npm run build` clean, phone test, PHASES.md updated, commit
+- [ ] `npm run lint` + `npm run build` clean, screenshots in `screenshots/phase5/`, redeploy, PHASES.md updated, commit
 
 ## Phase 6 — Demo polish  ⬜
 - [ ] Guided Tour (~2 min): home → anatomy (toggle systems, explode, tap heart) → beating heart → solar system (Earth, Saturn) → black hole; captions + optional voice; pause / skip
@@ -135,11 +145,11 @@ Module
 - [ ] App icon + splash
 - [ ] Transitions (200–300 ms), loading screens, empty and error states
 - [ ] (Stretch) AR for Day/Night, Eclipses, Stars & Beyond
-- [ ] `npm run lint` + `npm run build` clean, phone test, PHASES.md updated, commit
+- [ ] `npm run lint` + `npm run build` clean, screenshots in `screenshots/phase6/`, redeploy, PHASES.md updated, commit
 
 ## Phase 7 — QA pass + DEMO.md  ⬜
 - [ ] Lint + build clean; `npm run preview` works over HTTPS on the LAN
-- [ ] Pixel 7 + iPhone 14 emulation, portrait + landscape: no overflow, no cut-off buttons, no bounce, readable text
+- [ ] Phone emulation (iQOO Neo 10 / iPhone 16 sizes + Pixel 7 / iPhone 14), portrait + landscape: no overflow, no cut-off buttons, no bounce, readable text
 - [ ] Every module × every view mode 10× in a row: no memory growth, no console errors, no context loss
 - [ ] FPS targets met with 4× CPU throttling on the Medium tier
 - [ ] Unsupported modes hidden or explained (faked capabilities)
@@ -152,14 +162,23 @@ Module
 - [ ] `DEMO.md`: 5-minute script, pre-demo checklist, plan B
 - [ ] README updated: features, stack, how to run, how to build models, credits
 - [ ] "What we built" slide bullets (10–15)
-- [ ] Final deploy + public URL
+- [ ] Final deploy + screenshots in `screenshots/phase7/`
 
 ## Notes / blockers
-- **Waiting on you:** OK on the plan + answers to the open questions (phone model, marker images, app name).
-- **Needed before Phase 2's pipeline:** the Z-Anatomy models from Google Drive, unzipped into `EDVR/raw-models/` (git-ignored). If they are not there yet, I build the anatomy module on the primitive model first and swap the real models in later.
-- **Lint gate for Phase 0:** lint fails on 59 existing errors, and Phase 0 has no code changes. They are fixed in Phase 1, so Phase 0 is marked done once you approve the plan.
-- **Deploy:** needs your Vercel (or Netlify) login; I can't log in for you.
+- **Waiting on you:** your OK to start Phase 1.
+- **Your new GitHub repo:** when it exists, tell me its URL. I'll add it as `origin` and push `phone-xr` (the teammate repo stays `upstream`, fetch-only). The first push may ask you to sign in to GitHub as ASIFALI0001.
+- **Anatomy models (needed before Phase 2's pipeline):** the Google Drive link is dead (404). Download these 6 from Sketchfab (free login needed). On each page click **Download 3D Model → glTF**, then save the 6 zips into `EDVR\raw-models\`. Don't unzip; any file names are fine, because I identify them by their contents.
+  - Myology (79 MB): https://sketchfab.com/3d-models/none-31b40fd809b14665b93773936d67c52c
+  - Angiology (55 MB): https://sketchfab.com/3d-models/none-0caae8f894cc40b69f3f78adf14b9665
+  - Neurology (44 MB): https://sketchfab.com/3d-models/none-3bfe9ac6efd84555a311f8ea50dd174d
+  - Muscular insertions (28 MB): https://sketchfab.com/3d-models/none-5f2a69f2b0cc47c2ab9853cabdea881f
+  - Splanchnology (27 MB): https://sketchfab.com/3d-models/none-5cfafb312f504815aa3fec55735607a6
+  - Arthrology (24 MB): https://sketchfab.com/3d-models/none-a890d801336047d683d56d8bc676e894
+- **Lint gate for Phase 0:** lint fails on 59 existing errors, and Phase 0 has no code changes. They are fixed in Phase 1, so Phase 0 is marked done when you give the OK.
+- **Defaults in use** (you didn't object): name "EduXR — Anatomy & Space"; dark glass UI with teal accents (anatomy) and violet accents (space); keep `brain.jpg`, put the heart on a sharper marker card, replace the iStock body image with a render of our own Z-Anatomy model.
+- **Disk:** drive D: has ~31 GB free, which is enough for the models (~260 MB of zips).
 
 ## How to test the last finished phase on my phone
-- Nothing new to test yet (Phase 0 has no code changes).
-- To see the current app on your phone: in `EDVR/` run `npm run dev`, then open `https://<your-laptop-LAN-IP>:5173` on the phone (same Wi-Fi) and accept the certificate warning.
+- Phase 0 has no app changes. What's live is your teammate's original app, so you'll see the phone problems from the audit (Phase 1 fixes them).
+- Open **https://eduxr-delta.vercel.app** on the iQOO Neo 10 and the iPhone 16, or scan `ARVR/screenshots/phase0-deploy/open-on-phone-qr.png` from your laptop screen.
+- Try: the home page (can you scroll?), Space Science → Solar System Explorer (do the panels cover the planets?), Biology → Human Body Explorer → Whole Body (are the layer checkboxes visible?).

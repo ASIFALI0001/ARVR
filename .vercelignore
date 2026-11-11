@@ -1,0 +1,3 @@
+# Local-only folders that must never be uploaded to Vercel
+raw-models/
+.env*
