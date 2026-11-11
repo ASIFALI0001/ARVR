@@ -1,95 +1,93 @@
-# Explore VR
+# EduXR — Anatomy & Space
 
-An interactive education app built with React Three Fiber, Three.js and WebXR. Students pick a subject — **Space Science** or **Biology** — then explore interactive 3D learning modules.
+Explore the human body and the Solar System in 3D, AR and VR, right on your phone. Built with React, Three.js and WebXR. One HTTPS link, no app install.
 
-## Landing flow
-1. **Category landing** — choose Space Science or Biology
-2. **Subject landing** — see the modules in that subject
-3. **Module** — open a module and explore
+**Live:** https://eduxr-delta.vercel.app · **Progress:** [PHASES.md](PHASES.md) · **Audit & plan:** [docs/AUDIT.md](docs/AUDIT.md)
 
-## Space Science modules
+> This project builds on the original *Explore VR* app by our teammate (Space + Biology modules) and continues the ideas of our Unity *AR-Anatomy* app (marker AR, system toggles, overlay mode).
 
-### 1. Solar System Explorer
-The original VR solar system, with:
-- The **Sun** and all **8 planets** with real NASA-derived surface textures, plus **Pluto** (dwarf planet), the **Moon**, **Phobos**, **Deimos**, **Io**, **Europa**, **Ganymede**, **Titan**, **Triton**, and an **asteroid belt** of 600 instanced rocks
-- **Bump maps** for Mercury, Venus, Earth, Mars, the Moon and Pluto
-- **Earth's cloud layer**, **Saturn's rings** (with texture), and faint **Uranus** rings
-- **Elliptical orbits** using real eccentricity (Kepler's equation), real **orbital periods** (Mercury 88 days → Neptune 165 years), real **axial tilts** (Uranus rolling on its side at 98°, Venus at 177°), and real **rotation periods**
-- **Scale toggle** between *Visual* (compressed) and *True scale* (real distances, 1 AU = 8 units)
-- **Time-speed slider** (0–100× with presets) and a **fly-to camera** that locks on any body as it orbits
-- Click any body to fly to it and open an info panel with facts (all in English)
-
-### 2. Day, Night & Seasons
-- A tilted **Earth orbiting the Sun** with its real 23.4° axial tilt held fixed in space (toward Polaris)
-- **Day-of-year slider** (Jan 1 → Dec 31) with quick buttons for the equinoxes and solstices
-- **Hour-of-day slider** (00:00 → 24:00) controlling Earth's spin
-- **Observer-latitude slider** (90°S → 90°N) with quick buttons for the equator, tropics, Arctic circle, and poles
-- A live info panel showing: current date, season, subsolar latitude (declination), day length at the observer's latitude, sunrise/sunset, and whether the observer is in daylight or night — including **polar day/night** detection
-- Toggleable **equator, tropics, and polar circles** drawn on Earth
-- **Animate** mode that orbits Earth and spins it at the same time
-
-### 3. Eclipses & Moon Phases
-- The **Sun**, **Earth**, and a **draggable Moon** — drag the Moon directly in 3D or use the angle slider
-- A live **"view of the Moon from Earth"** panel (rendered on a `<canvas>`) showing the correct illuminated fraction and phase name (New, Waxing Crescent, First Quarter, Waxing Gibbous, Full, Waning Gibbous, Last Quarter, Waning Crescent)
-- **Shadow cones** for the Moon and Earth (umbra) that visually explain the eclipse geometry
-- **Automatic eclipse detection**: red "Solar eclipse is possible!" warning when the Moon is between the Sun and Earth, orange "Lunar eclipse is possible!" warning when the Moon enters Earth's shadow
-- Quick-jump buttons for the four principal phases
-
-### 4. Stars & Beyond
-Three sub-views, switchable with tabs at the top:
-
-**Constellations** — A full-sky planetarium view with 8 famous constellations at their **real star positions** (RA/Dec from astronomy tables): Orion, Ursa Major (Big Dipper), Cassiopeia, Leo, Cygnus, Lyra, Scorpius, and Crux (Southern Cross). Click a constellation (in the sky or in the list) to highlight its lines and star names; the panel shows a description and the best season to see it.
-
-**Star Life Cycle** — A slider that scrubs through 8 stages of a star's life with a 3D representation of each: **Nebula → Protostar → Main Sequence Star → Red Giant → Planetary Nebula → White Dwarf → Supernova → Neutron Star / Black Hole**. Each stage has a description, duration, and key facts. Auto-play button animates the full cycle.
-
-**Black Hole** — A black hole with a true-black **event horizon**, a **glowing accretion disk** of 2,500 orbiting particles colored by temperature (blue-white inner → red-orange outer, orbiting at Keplerian speeds), and a bright **photon ring**. The panel explains event horizons, accretion disks, and references the real M87* and Sgr A* black hole photographs.
-
-## Biology modules
-
-### 5. Human Body Explorer
-A 3D human figure built from primitives, with 8 sub-views switchable via tabs at the top:
-
-**Whole Body** — A stylised human figure with **6 toggleable layers** (skin, muscle, skeleton, organs, nerves, blood vessels). Click any organ to open an info panel with a description and key facts (heart, lungs, liver, stomach, intestines, kidneys, brain, spinal cord, pituitary, thyroid, adrenal glands, etc.).
-
-**Organ Systems** — Pick one of **7 organ systems** (circulatory, respiratory, digestive, nervous, skeletal, excretory, endocrine). The organs belonging to that system light up in full colour while the rest dim to grey, so students can see exactly which organs belong where.
-
-**Beating Heart** — A 4-chamber heart that **beats in rhythm** (atria contract first, then ventricles). **Blood-flow particles** show oxygenated blood (red) travelling through the left side and deoxygenated blood (blue) through the right side. A **heart-rate slider** (40–180 bpm) with an **Exercise toggle** speeds up the beat. Click any chamber, valve, aorta, or vena cava to learn about it.
-
-**Lungs** — Two lungs that **inflate and deflate** with the breathing cycle, controlled by a breaths-per-minute slider. Switch to **Alveoli zoom** to see a single air sac surrounded by a blood vessel, with **O₂ (green) and CO₂ (yellow) particles** exchanging between the air and the blood.
-
-**Brain** — A brain with **6 colour-coded regions** (frontal, parietal, temporal, occipital, cerebellum, brainstem), each clickable for its function. Switch to **Neuron zoom** to see a neuron (soma, dendrites, axon, myelin sheath, terminals) with a **signal pulse travelling along the axon**.
-
-**Digestion** — Follow a bite of food through **6 stages** (mouth → esophagus → stomach → small intestine → large intestine → rectum), with the food particle moving along the path. Each stage has a description, key facts, a slider, Previous/Next buttons, and an auto-play mode. Helper organs (liver, pancreas) are also shown.
-
-**Cross-section** — An MRI-style slicing view. Use a slider to scan a clipping plane through the body from feet to head (or left-to-right, or front-to-back), revealing the organs inside at each level. A red ring shows the cut position.
-
-**Scale Zoom** — Zoom from the **whole body (~1.7 m) → an organ (the heart) → muscle tissue → a single cell → DNA**, with a slider and zoom out/in buttons. Each level has a different 3D representation, a size label, and educational facts — spanning nearly a billion times in scale.
-
-## Navigation
-The app opens on a category landing page. Pick a subject (Space Science or Biology) to see its module cards. Each module has a "← Home" or "← Categories" button at the top-left to go back.
-
-## Stack
-- React 19, TypeScript, Vite
-- `@react-three/fiber` + `@react-three/drei` + `@react-three/xr`
-- Three.js
-
-## Development
+## Run it
 
 ```bash
 npm install
-npm run dev        # Vite dev server (https://localhost:5173)
-npm run build      # production build → dist/
-npm run preview    # serve the production build
+npm run dev        # https://localhost:5173 (also on your Wi-Fi: https://<laptop-IP>:5173)
+npm run build      # type-check + production build → dist/
+npm run preview    # serve the build (HTTPS)
+npm run lint       # must stay at 0 errors / 0 warnings
+npm run analyze    # build + bundle treemap → stats.html
+npm run textures   # rebuild the WebP textures from assets-src/textures
 ```
 
-## Texture credits & licence
+### Test on your phone
+- **Easiest:** open the live link (or scan the QR code shown on the home screen on a laptop).
+- **Local:** `npm run dev`, connect the phone to the same Wi-Fi, open `https://<laptop-IP>:5173` and accept the certificate warning. Camera, motion sensors and WebXR need HTTPS. Offline mode (PWA) only works on the real deploy, not with this self-signed certificate.
+- Fake a weaker device for testing: `?caps=noar,nogyro,ios` and/or `?tier=low` (e.g. `https://localhost:5173/?tier=low#/space/solar`).
 
-The planet surface textures are NASA-derived maps:
+## Deploy
 
-- **Solar System Scope** textures (Sun, Mercury, Venus, Earth day/normal/specular/clouds, Mars, Jupiter, Saturn, Saturn ring, Uranus, Uranus ring, Neptune, Pluto, Moon, starfield) — distributed under the **Creative Commons Attribution 4.0 International (CC BY 4.0)** licence. © INOVE / Solar System Scope — https://www.solarsystemscope.com/textures/
-- Additional Earth maps from the **three.js** example textures (MIT licence) — https://github.com/mrdoob/three.js
+| Where | How |
+|---|---|
+| **Vercel** (main) | The GitHub repo is connected to the Vercel project `eduxr`. Every push to `main` deploys to https://eduxr-delta.vercel.app automatically. Manual: `vercel deploy --prod`. |
+| **Netlify** (backup) | New site → import the GitHub repo. `netlify.toml` sets the build (`npm run build`, publish `dist`). |
+| **GitHub Pages** (backup) | Repo Settings → Pages → Source: *GitHub Actions*. Then Actions → *Deploy to GitHub Pages* → *Run workflow*. It builds with `BASE_PATH=/<repo>/` so it works under `https://<user>.github.io/<repo>/`. |
 
-These maps are based on NASA elevation and imagery data (Messenger, Viking, Cassini, Hubble, the Blue Marble collection, etc.). If you redistribute this project, please keep this attribution.
+All screens use hash URLs (`#/space/solar`, `#/anatomy/body?view=heart`), so deep links work on every host without server rewrites.
 
-## Astronomical data sources
-NASA Planetary Fact Sheet, JPL Horizons, the IAU, and standard star catalogues. Star positions for the constellations use real RA/Dec coordinates. Values are rounded for clarity in the info panels; the simulations use the real values for eccentricity, orbital period, axial tilt, rotation period, and day-length calculations.
+## Project structure
+
+```
+src/
+  config/app.ts          app name + accent colours (change the name here)
+  router/                tiny hash router (Back button + bookmarks)
+  ui/                    design system: tokens.css, buttons, chips, bottom sheet, sliders, toasts, layout
+  xr/                    XRViewer (one viewer for every view mode), device capabilities, view modes
+  three/                 shared 3D helpers: quality tiers, textures, labels (self-hosted font), dispose
+  hooks/                 wake lock, full screen, page visibility, media queries
+  pages/                 Home (+ desktop QR code)
+  modules/
+    anatomy/             Human Anatomy hub (the Z-Anatomy 3D atlas arrives in Phase 2)
+    physiology/          Human Body Explorer: 8 views (whole body … scale zoom)
+    space/               Solar System, Day & Night, Eclipses, Stars & Beyond
+public/                  textures (WebP), label font, GPU benchmark data
+assets-src/              original full-size textures (not deployed)
+```
+
+## Modules
+
+### Solar System
+The Sun, 8 planets, Pluto and major moons with NASA-based textures, bump maps, Earth's clouds and Saturn/Uranus rings. Elliptical orbits with real eccentricity (Kepler's equation), real orbital periods, axial tilts and rotation periods, plus an instanced asteroid belt. Switch between *Visual* (compressed) and *True scale* (1 AU = 8 units). Speed buttons and a time slider fast-forward the orbits. Tap any body to fly to it, follow it and read about it.
+
+### Day, Night & Seasons
+A tilted Earth orbiting the Sun with its real 23.4° axial tilt fixed in space. Sliders for the day of the year, time of day and the observer's latitude, plus quick buttons for equinoxes, solstices, the equator, tropics, Arctic Circle and pole. The panel shows date, season, where the Sun is overhead, day length, sunrise and sunset, including polar day and polar night. Real city lights glow on Earth's night side.
+
+### Eclipses & Moon Phases
+The Sun, Earth and a Moon you can drag around its orbit. A live "view of the Moon from Earth" shows the phase and how much is lit. Shadow cones explain eclipse geometry, and the app tells you when a solar or lunar eclipse is possible.
+
+### Stars & Beyond
+- **Constellations:** a planetarium sky with 8 famous constellations at their real star positions (RA/Dec). Tap a name or a star to learn about it.
+- **Star life cycle:** 8 stages from nebula to neutron star or black hole, with auto-play.
+- **Black hole:** event horizon, a glowing accretion disk spinning at Keplerian speeds, and a photon ring.
+
+### Human Body Explorer
+A 3D human figure built from simple shapes, with 8 views:
+- **Whole Body:** six layers to switch on and off (skin, muscle, skeleton, organs, nerves, blood vessels). Tap an organ to learn about it.
+- **Organ Systems:** light up one of 7 systems; everything else dims.
+- **Beating Heart:** four chambers beating in rhythm with blood flow (red = oxygen-rich, blue = oxygen-poor) and a heart-rate slider.
+- **Lungs:** breathing lungs and an alveolus zoom with O₂/CO₂ exchange.
+- **Brain:** six lobes (tap one) and a neuron with a travelling signal.
+- **Digestion:** follow a bite of food from mouth to rectum.
+- **Cross-section:** an MRI-style cutting plane through the body.
+- **Scale Zoom:** from the whole body (~1.7 m) down to DNA (~2 nm).
+
+## Credits & licences
+
+- Planet and sky textures: **Solar System Scope** (https://www.solarsystemscope.com/textures/), **CC BY 4.0**, based on NASA data. Earth night lights from the same source.
+- Additional Earth maps from the **three.js** example textures (MIT).
+- 3D label font: **Inter** by Rasmus Andersson, **SIL Open Font License 1.1** (`public/fonts/OFL.txt`).
+- GPU benchmark data: **detect-gpu** by pmndrs (MIT).
+- Anatomy models (Phase 2): **Z-Anatomy** (https://www.z-anatomy.com/), **CC BY-SA 4.0**, based on BodyParts3D.
+- Astronomical data: NASA Planetary Fact Sheet, JPL Horizons, the IAU and standard star catalogues.
+
+## Stack
+
+React 19 · TypeScript (strict) · Vite 7 · three.js r182 · @react-three/fiber 9 · @react-three/drei 10 · @react-three/xr 6

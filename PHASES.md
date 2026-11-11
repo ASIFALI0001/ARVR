@@ -1,12 +1,12 @@
 # Project Progress — EduXR (Anatomy + Solar System)
 
-Overall: 0 / 8 phases done (0%)
-[░░░░░░░░░░░░░░░░░░░░] 0%
+Overall: 2 / 8 phases done (25%)
+[█████░░░░░░░░░░░░░░░] 25%
 
 | Phase | Name | Status | Completed on |
 |---|---|---|---|
-| 0 | Audit + plan | 🔄 In progress (waiting for your OK) | — |
-| 1 | Mobile foundation | ⬜ Not started | — |
+| 0 | Audit + plan | ✅ Done | 2026-11-11 |
+| 1 | Mobile foundation | ✅ Done | 2026-11-11 |
 | 2 | Anatomy module | ⬜ Not started | — |
 | 3 | AR — Place in Room | ⬜ Not started | — |
 | 4 | AR — Marker | ⬜ Not started | — |
@@ -18,7 +18,7 @@ Live app: **https://eduxr-delta.vercel.app** (auto-deploys on every push to `mai
 
 Demo phones: **iQOO Neo 10** (Android, ARCore supported → all 5 view modes) and **iPhone 16** (3D, Magic Window, Cardboard, AR Marker + AR Quick Look; iPhone has no WebXR AR).
 
-## Phase 0 — Audit + plan  🔄
+## Phase 0 — Audit + plan  ✅
 - [x] Cloned EDVR, created branch `phone-xr` (from `main` @ `3f03d2f`)
 - [x] Cloned AR-Anatomy next to it as a read-only reference (not built)
 - [x] Read the whole `src/` tree
@@ -37,48 +37,51 @@ Demo phones: **iQOO Neo 10** (Android, ARCore supported → all 5 view modes) an
 - [x] Pushed to your repo **github.com/ASIFALI0001/ARVR** (branch `main`; renamed from `phone-xr` to keep it simple)
 - [x] Vercel connected to the repo: every push to `main` deploys to https://eduxr-delta.vercel.app automatically
 - [x] You downloaded the 6 Sketchfab glTF zips; I verified them (valid, CC BY-SA 4.0, 19 M triangles in total)
-- [ ] Your OK to start Phase 1
+- [x] Your OK to start Phase 1 (2026-11-11). Lint gate: Phase 0 had no code; its 59 existing lint errors were fixed in Phase 1.
 
-## Phase 1 — Mobile foundation  ⬜
+## Phase 1 — Mobile foundation  ✅
 Tooling
-- [ ] Fix all 59 lint errors + 1 warning (no visible behaviour change)
-- [ ] Code splitting: `React.lazy` per module, separate three/R3F chunk, bundle report (`rollup-plugin-visualizer`)
-- [ ] Keep the WebXR emulator out of production builds (dev only)
-- [ ] Self-host the 3D label font and the detect-gpu benchmark data (offline)
-- [x] Vercel project `eduxr` + `vercel.json` (done in Phase 0)
-- [ ] Netlify + GitHub Pages fallback config (correct `base`) and written deploy steps in the README
+- [x] Fixed all 59 lint errors + 1 warning (now 0 / 0, including the Remotion video file)
+- [x] Code splitting: `React.lazy` per module; React, R3F and three.js in separate chunks; bundle report via `npm run analyze` → `stats.html`
+- [x] WebXR emulator (~6 MB) stripped from production builds (small Vite plugin; still available in dev)
+- [x] Self-hosted the 3D label font (Inter, OFL) and the detect-gpu benchmark data → no CDN requests (checked: zero external requests)
+- [x] Vercel project `eduxr` + `vercel.json` (done in Phase 0), plus cache headers
+- [x] Netlify (`netlify.toml`) + GitHub Pages (manual workflow, `BASE_PATH` sub-path build verified) and deploy steps in the README
 - [x] Pushed to your GitHub repo and connected it to Vercel, so every push auto-deploys (done in Phase 0)
 
 App shell
-- [ ] `APP_NAME` constant ("EduXR — Anatomy & Space"), page title, rename in UI
-- [ ] Tiny hash router (`#/`, `#/anatomy`, `#/space/solar?mode=3d`, …): Back button + bookmarks work
-- [ ] New home screen: two big cards (Human Anatomy, Solar System & Space) + "How to view" sheet
-- [ ] QR code of the current URL on desktop ("Scan to open on your phone")
-- [ ] Design system: tokens CSS (colours, radius, spacing, type) + Button, Chip, SegmentedControl, BottomSheet, Slider, Toast, Loader
-- [ ] Mobile CSS: `dvh`, safe-area insets, no scroll bounce / pull-to-refresh, no double-tap zoom, no long-press callout, ≥ 48 px targets, ≥ 15 px text, portrait + landscape
-- [ ] Error boundary per module ("Something went wrong — Back to Home") + WebGL context-loss recovery
-- [ ] Lazy module loading with a progress loader (drei `useProgress`)
-- [ ] Wake Lock while in a module (+ iOS fallback) and a Fullscreen button
+- [x] `APP_NAME` constant in `src/config/app.ts` ("EduXR — Anatomy & Space"), page title, rename in UI
+- [x] Tiny hash router: `#/`, `#/anatomy`, `#/anatomy/body?view=heart`, `#/space/solar`, `#/space/stars?view=blackhole`, … (Back button + bookmarks)
+- [x] New home screen: two big cards (Human Anatomy, Solar System & Space) + "How to view" sheet (shows what *this* phone supports)
+- [x] QR code of the current URL on desktop (in dev it points at the laptop's Wi-Fi address)
+- [x] Design system: `src/ui/tokens.css` + Button, IconButton, Chip, SegmentedControl, BottomSheet (peek/half/full, drag), Slider, Toggle, Toast, Loader, TopBar, ModuleShell
+- [x] Mobile CSS: `dvh`, safe-area insets, no bounce / pull-to-refresh, no double-tap or pinch page zoom (iOS too), no long-press callout on the 3D view, ≥ 48 px targets, ≥ 15 px text, portrait + landscape (sheets dock right in landscape)
+- [x] Error boundary per screen ("Something went wrong — Back to Home") + WebGL context-loss recovery ("Restart 3D view")
+- [x] Lazy module loading with a full-screen loader + a 3D progress bar (drei `useProgress`)
+- [x] Screen Wake Lock in every module (re-taken after the app comes back to the foreground) + Full-screen button. Changed: no separate iOS fallback, because the iPhone 16 (iOS 18.4+) supports the Wake Lock API.
 
 Device + performance layer
-- [ ] `useDeviceCapabilities()` → `{ webxrAR, webxrVR, gyro, gyroNeedsPermission, isIOS, isAndroid, gpuTier }`
-- [ ] Quality tiers High / Medium / Low: DPR clamp `[1, 1.75]`, `PerformanceMonitor` + `AdaptiveDpr`, antialias, star/asteroid counts
-- [ ] Shared `src/three/` helpers: texture loading with `colorSpace`, dispose helpers, pause rendering when the tab is hidden, `frameloop="demand"` on static screens
-- [ ] Textures: starfield 4096 → 2048 px, WebP versions, max 2048 px (Sun/Earth/Jupiter) and 1024 px (rest)
-- [ ] `XRViewer` + View Mode switcher (3D active; other modes greyed out with a reason)
+- [x] `useDeviceCapabilities()` → `{ webxrAR, webxrVR, gyro, gyroNeedsPermission, isIOS, isAndroid, gpuTier, … }`; QA override `?caps=noar,nogyro,ios`
+- [x] Quality tiers High / Medium / Low: DPR clamp `[1, 1.75]`, `PerformanceMonitor` (steps down/up) + `AdaptiveDpr`, antialias, star/asteroid/particle counts, sphere detail; override `?tier=low`
+- [x] Shared `src/three/` helpers: textures with the right `colorSpace`, dispose helper, seeded random, tap-vs-drag + haptics, `Text3D`, `CameraPose`; rendering pauses when the app is hidden. The `frameloop="demand"` item became unnecessary: static screens (home, hubs) have no 3D canvas at all.
+- [x] Textures: starfield 4096 → 2048 px, all WebP, Earth 2048 px, the rest ≤ 1024 px (5.3 MB → 1.8 MB) — `npm run textures`
+- [x] `XRViewer` + View Mode picker (3D active; other modes show "coming soon" or why this phone can't)
+- [x] Added: the 3D view keeps the model centred in the free part of the screen (above bottom sheets, beside them in landscape)
 
-Existing modules on phones (keep logic and data)
-- [ ] Move into `src/modules/space/` and `src/modules/physiology/`
-- [ ] Solar System: compact top bar, controls in a bottom sheet, planet info in a bottom-sheet card (replaces floating popups)
-- [ ] Day/Night, Eclipses, Stars & Beyond and the 8 body sub-views: panels pinned to the screen (bottom sheet / top bar)
-- [ ] Bug fixes: Stars autoplay timers, Day/Night per-frame `setState` + leaked lines, Moon drag rotating the camera, tap vs drag, overlapping headers, objects created during render
-- [ ] Desktop hints replaced by touch hints; "Enter VR" only when a headset is really supported
-- [ ] `npm run lint` + `npm run build` clean, screenshots in `screenshots/phase1/`, redeploy, PHASES.md updated, commit
+Existing modules on phones (logic and data kept)
+- [x] Moved into `src/modules/space/` and `src/modules/physiology/` (git history kept)
+- [x] Solar System: compact top bar, speed bar, Controls sheet, planet info in a bottom-sheet card (no more floating popups), help sheet
+- [x] Day/Night, Eclipses, Stars & Beyond and the 8 body views: panels pinned to the screen (bottom sheets + tab strips)
+- [x] Bug fixes: Stars autoplay timers, Day/Night per-frame `setState` + leaked lines + stray cone, Moon drag rotating the camera, tap vs drag everywhere, overlapping headers, objects created during render, polar day/night swapped in the day-length maths
+- [x] Added: real Earth night lights (only on the night side) in Day/Night; portrait-friendly starting cameras (Day/Night, Eclipses, Body); bigger tap targets for stars and the Moon; brain lobes tappable in 3D
+- [x] Touch hints instead of desktop hints. Changed: the headset "Enter VR" button is removed for now (neither demo phone supports it); it returns in Phase 5, shown only when a headset is detected.
+- [x] `npm run lint` + `npm run build` clean, screenshots in `screenshots/phase1/`, redeploy, PHASES.md updated, commit
 
 ## Phase 2 — Anatomy module  ⬜
 Model pipeline
 - [x] 6 Sketchfab glTF zips in `raw-models/` (verified)
-- [ ] Part names: Sketchfab's glTF lost them (meshes merged by material) → take names from the "Original format" OBJ downloads (fallback: Z-Anatomy's Blender file)
+- [x] 6 "Original format" zips downloaded; the OBJ keeps part names (checked Splanchnology: 322 named objects like `Frontal_bone`, `Mandible`)
+- [ ] Part names: clean up OBJ names (`Parietal_bone.r_Generated_Mesh_From_X3D.642` → "Parietal bone (right)") and use them for tap-to-identify
 - [ ] Inspection report per system: size, mesh / triangle / material counts, units, up-axis, name quality
 - [ ] Split by material and keep each structure once (layer files repeat the skeleton)
 - [ ] `scripts/build-models.mjs`: unzip glTF → dedup / prune / weld, merge per system, simplify (ratio tests with before/after renders), meshopt + quantize
@@ -139,6 +142,7 @@ Module
 - [ ] Rotate-to-landscape prompt, fullscreen + wake lock, "Tap anywhere to exit VR" hint
 - [ ] Physiology animations work in both modes
 - [ ] Cardboard ≥ 45 fps (lower the quality tier automatically in stereo)
+- [ ] Headset "Enter VR" button back, shown only when `immersive-vr` is really supported (Quest/Pico browser)
 - [ ] `npm run lint` + `npm run build` clean, screenshots in `screenshots/phase5/`, redeploy, PHASES.md updated, commit
 
 ## Phase 6 — Demo polish  ⬜
@@ -170,20 +174,18 @@ Module
 - [ ] Final deploy + screenshots in `screenshots/phase7/`
 
 ## Notes / blockers
-- **Waiting on you:** your OK to start Phase 1, and (before Phase 2) the 6 "Original format" downloads below.
+- **Waiting on you:** your OK to start Phase 2 (everything it needs is downloaded).
 - **GitHub + deploy:** your repo is https://github.com/ASIFALI0001/ARVR (branch `main`). Every push to `main` deploys to https://eduxr-delta.vercel.app automatically. Your teammate's repo stays as remote `upstream` (fetch-only).
-- **Anatomy part names (needed for Phase 2's tap-to-identify):** the glTF zips you downloaded are good, but Sketchfab merged every mesh by material, so there are no names like "Femur" or "Biceps". The original OBJ files should still have them. On the same 6 pages, click **Download 3D Model → Original format** (~270 MB in total) and save the zips into `EDVR\raw-models\` next to the others. Don't unzip; any names are fine.
-  - Myology (79 MB): https://sketchfab.com/3d-models/none-31b40fd809b14665b93773936d67c52c
-  - Angiology (55 MB): https://sketchfab.com/3d-models/none-0caae8f894cc40b69f3f78adf14b9665
-  - Neurology (44 MB): https://sketchfab.com/3d-models/none-3bfe9ac6efd84555a311f8ea50dd174d
-  - Muscular insertions (28 MB): https://sketchfab.com/3d-models/none-5f2a69f2b0cc47c2ab9853cabdea881f
-  - Splanchnology (27 MB): https://sketchfab.com/3d-models/none-5cfafb312f504815aa3fec55735607a6
-  - Arthrology (24 MB): https://sketchfab.com/3d-models/none-a890d801336047d683d56d8bc676e894
-- **Lint gate for Phase 0:** lint fails on 59 existing errors, and Phase 0 has no code changes. They are fixed in Phase 1, so Phase 0 is marked done when you give the OK.
+- **Anatomy models:** all 12 zips are in `EDVR\raw-models\` (6 glTF + 6 original OBJ). The original Google Drive link is dead; the Sketchfab pages are in [docs/AUDIT.md](docs/AUDIT.md).
+- **Bundle (Phase 1 build, gzip):** home screen ≈ 77 KB in total (HTML + CSS + app shell + React). Opening the first 3D screen adds three.js + R3F ≈ 294 KB once, then 3–17 KB per module.
 - **Defaults in use** (you didn't object): name "EduXR — Anatomy & Space"; dark glass UI with teal accents (anatomy) and violet accents (space); keep `brain.jpg`, put the heart on a sharper marker card, replace the iStock body image with a render of our own Z-Anatomy model.
-- **Disk:** drive D: has ~31 GB free, which is enough for the models (~260 MB of zips).
+- **Phone checks done in emulation only:** layouts, taps and errors were checked on iPhone 16 / iQOO Neo 10 screen sizes in Chrome. Real-phone feel (smoothness, gyro, Safari quirks) needs your test below.
 
 ## How to test the last finished phase on my phone
-- Phase 0 has no app changes. What's live is your teammate's original app, so you'll see the phone problems from the audit (Phase 1 fixes them).
-- Open **https://eduxr-delta.vercel.app** on the iQOO Neo 10 and the iPhone 16, or scan `ARVR/screenshots/phase0-deploy/open-on-phone-qr.png` from your laptop screen.
-- Try: the home page (can you scroll?), Space Science → Solar System Explorer (do the panels cover the planets?), Biology → Human Body Explorer → Whole Body (are the layer checkboxes visible?).
+Phase 1 (mobile foundation) is live at **https://eduxr-delta.vercel.app**. Open it on the iQOO Neo 10 (Chrome) and the iPhone 16 (Safari), or scan `ARVR/screenshots/phase0-deploy/open-on-phone-qr.png`.
+1. **Home:** scroll down, tap **How to view** (it lists which view modes your phone supports), then open each topic.
+2. **Solar System:** tap a planet → it flies there and shows an info sheet; tap **Fly here / Overview**; try the speed buttons and the sliders button (Controls); rotate with one finger, pinch to zoom. Turn the phone sideways.
+3. **Human Body Explorer:** switch layers on and off (Whole body), tap an organ, swipe the tab strip to Heart / Brain / Digestion and play the animations.
+4. **Eclipses:** drag the Moon around Earth — the camera must stay still. **Day & Night:** tap **Animate**.
+5. Use the phone's **Back** gesture/button: it goes back one screen. The screen should not dim while you are in a 3D screen. On the iQOO, try the full-screen button.
+6. Tell me anything that feels slow, small or confusing.
