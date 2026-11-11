@@ -14,7 +14,7 @@ Overall: 0 / 8 phases done (0%)
 | 6 | Demo polish | ⬜ Not started | — |
 | 7 | QA pass + DEMO.md | ⬜ Not started | — |
 
-Live app: **https://eduxr-delta.vercel.app** · Audit + architecture plan: [docs/AUDIT.md](docs/AUDIT.md) · Screenshots: `ARVR/screenshots/<phase>/` (next to this repo folder)
+Live app: **https://eduxr-delta.vercel.app** (auto-deploys on every push to `main`) · Repo: https://github.com/ASIFALI0001/ARVR · Audit + architecture plan: [docs/AUDIT.md](docs/AUDIT.md) · Screenshots: `ARVR/screenshots/<phase>/` (next to this repo folder)
 
 Demo phones: **iQOO Neo 10** (Android, ARCore supported → all 5 view modes) and **iPhone 16** (3D, Magic Window, Cardboard, AR Marker + AR Quick Look; iPhone has no WebXR AR).
 
@@ -34,6 +34,9 @@ Demo phones: **iQOO Neo 10** (Android, ARCore supported → all 5 view modes) an
 - [x] Baseline deploy of the original app (no fixes yet): https://eduxr-delta.vercel.app (Vercel project `eduxr`, `vercel.json`, `.vercelignore`)
 - [x] Screenshots folder `ARVR/screenshots/` (`phase0-before/`, `phase0-deploy/` + QR code)
 - [x] Google Drive model link is dead (404) → exact Sketchfab glTF links ready (see Notes)
+- [x] Pushed to your repo **github.com/ASIFALI0001/ARVR** (branch `main`; renamed from `phone-xr` to keep it simple)
+- [x] Vercel connected to the repo: every push to `main` deploys to https://eduxr-delta.vercel.app automatically
+- [x] You downloaded the 6 Sketchfab glTF zips; I verified them (valid, CC BY-SA 4.0, 19 M triangles in total)
 - [ ] Your OK to start Phase 1
 
 ## Phase 1 — Mobile foundation  ⬜
@@ -44,7 +47,7 @@ Tooling
 - [ ] Self-host the 3D label font and the detect-gpu benchmark data (offline)
 - [x] Vercel project `eduxr` + `vercel.json` (done in Phase 0)
 - [ ] Netlify + GitHub Pages fallback config (correct `base`) and written deploy steps in the README
-- [ ] Push to your new GitHub repo and connect it to Vercel (auto-deploy on every push), once you've created the repo
+- [x] Pushed to your GitHub repo and connected it to Vercel, so every push auto-deploys (done in Phase 0)
 
 App shell
 - [ ] `APP_NAME` constant ("EduXR — Anatomy & Space"), page title, rename in UI
@@ -73,7 +76,9 @@ Existing modules on phones (keep logic and data)
 - [ ] `npm run lint` + `npm run build` clean, screenshots in `screenshots/phase1/`, redeploy, PHASES.md updated, commit
 
 ## Phase 2 — Anatomy module  ⬜
-Model pipeline (needs the 6 Sketchfab glTF zips in `raw-models/`)
+Model pipeline
+- [x] 6 Sketchfab glTF zips in `raw-models/` (verified)
+- [ ] Part names: Sketchfab's glTF lost them (meshes merged by material) → take names from the "Original format" OBJ downloads (fallback: Z-Anatomy's Blender file)
 - [ ] Inspection report per system: size, mesh / triangle / material counts, units, up-axis, name quality
 - [ ] Split by material and keep each structure once (layer files repeat the skeleton)
 - [ ] `scripts/build-models.mjs`: unzip glTF → dedup / prune / weld, merge per system, simplify (ratio tests with before/after renders), meshopt + quantize
@@ -165,9 +170,9 @@ Module
 - [ ] Final deploy + screenshots in `screenshots/phase7/`
 
 ## Notes / blockers
-- **Waiting on you:** your OK to start Phase 1.
-- **Your new GitHub repo:** when it exists, tell me its URL. I'll add it as `origin` and push `phone-xr` (the teammate repo stays `upstream`, fetch-only). The first push may ask you to sign in to GitHub as ASIFALI0001.
-- **Anatomy models (needed before Phase 2's pipeline):** the Google Drive link is dead (404). Download these 6 from Sketchfab (free login needed). On each page click **Download 3D Model → glTF**, then save the 6 zips into `EDVR\raw-models\`. Don't unzip; any file names are fine, because I identify them by their contents.
+- **Waiting on you:** your OK to start Phase 1, and (before Phase 2) the 6 "Original format" downloads below.
+- **GitHub + deploy:** your repo is https://github.com/ASIFALI0001/ARVR (branch `main`). Every push to `main` deploys to https://eduxr-delta.vercel.app automatically. Your teammate's repo stays as remote `upstream` (fetch-only).
+- **Anatomy part names (needed for Phase 2's tap-to-identify):** the glTF zips you downloaded are good, but Sketchfab merged every mesh by material, so there are no names like "Femur" or "Biceps". The original OBJ files should still have them. On the same 6 pages, click **Download 3D Model → Original format** (~270 MB in total) and save the zips into `EDVR\raw-models\` next to the others. Don't unzip; any names are fine.
   - Myology (79 MB): https://sketchfab.com/3d-models/none-31b40fd809b14665b93773936d67c52c
   - Angiology (55 MB): https://sketchfab.com/3d-models/none-0caae8f894cc40b69f3f78adf14b9665
   - Neurology (44 MB): https://sketchfab.com/3d-models/none-3bfe9ac6efd84555a311f8ea50dd174d
