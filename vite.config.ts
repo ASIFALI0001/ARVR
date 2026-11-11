@@ -53,6 +53,8 @@ export default defineConfig(({ command, mode }) => ({
   preview: { host: true, port: 4173 },
   build: {
     target: 'es2022',
+    // three.js is one library (~720 kB, 187 kB gzip) in its own long-cached chunk; it cannot be split further.
+    chunkSizeWarningLimit: 800,
     rollupOptions: {
       output: {
         // Shared 3D libraries get their own long-cached chunks.
@@ -63,8 +65,12 @@ export default defineConfig(({ command, mode }) => ({
           if (!id.includes('node_modules')) return undefined;
           // React on its own, so the home screen never has to load the 3D libraries.
           if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return 'react';
+          // Loaders/helpers from three's examples (GLTF + meshopt decoder, studio environment) and the
+          // camera controls are only used by the Anatomy Atlas: let Rollup keep them in its chunk.
+          if (/[\\/]node_modules[\\/](three[\\/]examples|camera-controls)[\\/]/.test(id)) return undefined;
+          if (/[\\/]node_modules[\\/]@react-three[\\/]drei[\\/]core[\\/]CameraControls/.test(id)) return undefined;
           if (/[\\/]node_modules[\\/]three[\\/]/.test(id)) return 'three';
-          if (/[\\/]node_modules[\\/](@react-three[\\/](fiber|drei)|troika-|three-stdlib|three-mesh-bvh|@monogrid|maath|camera-controls|meshline|stats|zustand|suspend-react|its-fine)/.test(id)) return 'r3f';
+          if (/[\\/]node_modules[\\/](@react-three[\\/](fiber|drei)|troika-|three-stdlib|three-mesh-bvh|@monogrid|maath|meshline|stats|zustand|suspend-react|its-fine)/.test(id)) return 'r3f';
           return undefined;
         },
       },

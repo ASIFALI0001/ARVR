@@ -128,3 +128,33 @@ export const IconEye = (p: IconProps) => (
     <circle cx="12" cy="12" r="3" />
   </Svg>
 );
+export const IconChevronRight = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M9 18l6-6-6-6" />
+  </Svg>
+);
+export const IconLayers = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 3l9 5-9 5-9-5z" />
+    <path d="M3 13l9 5 9-5" />
+  </Svg>
+);
+export const IconLabel = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="5" cy="17" r="2" />
+    <path d="M6.5 15.5L11 10h10" />
+    <path d="M14 6h7" />
+  </Svg>
+);
+export const IconExplode = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="9" y="9" width="6" height="6" rx="1" />
+    <path d="M3 3l4 4M21 3l-4 4M3 21l4-4M21 21l-4-4" />
+  </Svg>
+);
+export const IconSearch = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="M20 20l-3.5-3.5" />
+  </Svg>
+);

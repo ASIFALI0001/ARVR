@@ -12,11 +12,13 @@ const DayNightSeasons = lazy(() => import('./modules/space/daynight/DayNightSeas
 const EclipsesMoonPhases = lazy(() => import('./modules/space/eclipses/EclipsesMoonPhases'));
 const StarsBeyond = lazy(() => import('./modules/space/stars/StarsBeyond'));
 const HumanBody = lazy(() => import('./modules/physiology/HumanBody'));
+const AnatomyAtlas = lazy(() => import('./modules/anatomy/AnatomyAtlas'));
 
 // Every screen has a URL: #/space/solar, #/anatomy/body?view=heart, …
 const ROUTES: Record<string, () => ReactNode> = {
   '/': () => <Home />,
   '/anatomy': () => <AnatomyHub />,
+  '/anatomy/atlas': () => <AnatomyAtlas />,
   '/anatomy/body': () => <HumanBody />,
   '/space': () => <SpaceHub />,
   '/space/solar': () => <SolarSystemModule />,

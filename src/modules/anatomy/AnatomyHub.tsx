@@ -13,7 +13,19 @@ export default function AnatomyHub() {
       title="Explore the human body"
       text="Peel the body apart layer by layer, then watch the organs at work."
     >
-      <h2 className="section-title">3D body explorer</h2>
+      <h2 className="section-title">3D Anatomy Atlas</h2>
+      <div className="card-grid">
+        <TopicCard
+          kicker="Real 3D models · 6 body systems"
+          title="Anatomy Atlas"
+          text="Skeleton, muscles, nerves, heart and vessels, and organs from the Z-Anatomy atlas. Tap any of 2,500 named parts to learn what it is."
+          art={<EmojiArt emoji="🦴" />}
+          cta="Explore"
+          onClick={() => navigate('/anatomy/atlas')}
+        />
+      </div>
+
+      <h2 className="section-title">Simple body explorer</h2>
       <div className="card-grid">
         <TopicCard
           compact

@@ -942,3 +942,159 @@
     padding: 0 10px;
   }
 }
+
+/* ---------- Anatomy Atlas ---------- */
+.atlas-chips {
+  display: flex;
+  gap: var(--gap-2);
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 2px;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.atlas-chips::-webkit-scrollbar {
+  display: none;
+}
+.atlas-chips .chip {
+  flex: none;
+  background: var(--surface-strong);
+}
+.atlas-bottom {
+  flex-direction: column;
+}
+.atlas-card {
+  width: min(100%, 520px);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border-radius: var(--radius-lg);
+}
+.atlas-card__grow {
+  flex: 1;
+  min-width: 0;
+  padding: 0 8px;
+}
+.atlas-stepper__text {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+.atlas-stepper__title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: var(--fs-md);
+  font-weight: 750;
+  color: var(--text);
+}
+.atlas-stepper__count {
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  color: var(--text-3);
+}
+.atlas-stepper__desc {
+  margin: 2px 0 0;
+  font-size: var(--fs-sm);
+  line-height: 1.3;
+  color: var(--text-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.atlas-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+.atlas-tools {
+  display: flex;
+  gap: var(--gap-2);
+  justify-content: center;
+}
+.atlas-tools .icon-btn:not(.is-on) {
+  background: var(--surface-strong);
+}
+.atlas-layer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.atlas-layer .chip {
+  align-self: flex-start;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .atlas-bottom {
+    flex-direction: row;
+    align-items: flex-end;
+  }
+  .atlas-card {
+    width: auto;
+    flex: 1 1 300px;
+    max-width: 520px;
+  }
+  .atlas-stepper__desc {
+    -webkit-line-clamp: 1;
+  }
+  /* Short screens: keep the height for the model (the help sheet explains tapping). */
+  .atlas-hint {
+    display: none;
+  }
+}
+
+/* Search (16 px text so iPhones don't zoom in when the field is focused) */
+.search-input {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 16px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+.search-input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.search-results {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.search-result {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 8px 12px;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.search-result:active {
+  background: var(--surface-press);
+}
+.search-result__title {
+  font-size: var(--fs-md);
+  font-weight: 650;
+}
+.search-result__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
