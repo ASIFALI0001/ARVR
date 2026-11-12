@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
 import os from 'node:os';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -26,6 +28,19 @@ function stripXrEmulator(): Plugin {
   };
 }
 
+/**
+ * A short content hash per close-up model. The app adds it to the model URLs, so the
+ * year-long immutable cache (vercel.json) never serves an old model after a rebuild.
+ */
+function closeUpVersions(): Record<string, string> {
+  const dir = 'public/models/extra';
+  const versions: Record<string, string> = {};
+  for (const file of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+    versions[file] = createHash('sha1').update(fs.readFileSync(`${dir}/${file}`)).digest('hex').slice(0, 10);
+  }
+  return versions;
+}
+
 /** The laptop's Wi-Fi address, so the desktop QR code works for phones in dev. */
 function lanUrl(port: number): string {
   for (const addresses of Object.values(os.networkInterfaces())) {
@@ -48,6 +63,7 @@ export default defineConfig(({ command, mode }) => ({
   ],
   define: {
     __LAN_URL__: JSON.stringify(command === 'serve' ? lanUrl(DEV_PORT) : ''),
+    __CLOSE_UP_VERSIONS__: JSON.stringify(closeUpVersions()),
   },
   server: { host: true, port: DEV_PORT },
   preview: { host: true, port: 4173 },

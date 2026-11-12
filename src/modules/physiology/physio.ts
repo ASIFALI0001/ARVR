@@ -19,11 +19,14 @@ export function usePhysioModels(ids: readonly SystemId[]) {
   return { models: list, failed, retry: () => ids.forEach(requestSystem) };
 }
 
+/** A close-up model's URL, with its content hash so a rebuilt model is never served from an old cache. */
+const closeUp = (file: string) => assetUrl(`models/extra/${file}?v=${__CLOSE_UP_VERSIONS__[file] ?? '0'}`);
+
 /** The close-up models (built by scripts/build-extra-models.mjs). */
 export const CLOSE_UPS = {
-  heart: assetUrl('models/extra/heart.glb'),
-  neuron: assetUrl('models/extra/neuron.glb'),
-  alveoli: assetUrl('models/extra/alveoli.glb'),
+  heart: closeUp('heart.glb'),
+  neuron: closeUp('neuron.glb'),
+  alveoli: closeUp('alveoli.glb'),
 };
 
 /** Model credits, shown under every info card (the CC BY licences ask for them). */

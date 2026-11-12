@@ -119,6 +119,7 @@ Physiology on real models
 - [x] **Digestion** (`#/anatomy/digestion`): 5-step story from mouth to large intestine with autoplay; the camera follows the food, the oesophagus squeezes in waves, the stomach churns
 - [x] Close-up models: `npm run models:extra` (`scripts/build-extra-models.mjs`) → heart 34k triangles / 0.74 MB (animation kept), neuron 67k / 0.43 MB, air sacs 618k → 62k / 1.32 MB; 1024 px WebP textures, meshopt
 - [x] A close-up starts downloading in the background as soon as its screen's main model is in; a centred loading pill while it loads; "Couldn't load the 3D model" + Try again when offline
+- [x] Close-up URLs carry a content hash (computed in `vite.config.ts`), so phones never keep an old model from the year-long cache after a rebuild
 - [x] Model credits under every info card and on the home screen; README credits
 
 UI redesign
