@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { IconAR, IconCardboard, IconCube, IconMarker, IconPhoneMotion } from '../ui/icons';
 import { useDeviceCapabilities } from './capabilities';
-import { modeAvailability, VIEW_MODES, type ViewMode } from './viewModes';
+import { modeAvailability, VIEW_MODES, type ScreenModes, type ViewMode } from './viewModes';
 
 const ICONS: Record<ViewMode, ReactNode> = {
   '3d': <IconCube />,
@@ -16,15 +16,17 @@ export interface ViewModeListProps {
   current?: ViewMode;
   /** When given, available modes become tappable. */
   onPick?: (mode: ViewMode) => void;
+  /** What the current screen supports (default: nothing beyond 3D). */
+  screen?: ScreenModes;
 }
 
 /** The five ways to view a scene, with this phone's support for each. */
-export function ViewModeList({ current, onPick }: ViewModeListProps) {
+export function ViewModeList({ current, onPick, screen }: ViewModeListProps) {
   const caps = useDeviceCapabilities();
   return (
     <div className="mode-list">
       {VIEW_MODES.map((mode) => {
-        const availability = modeAvailability(mode.id, caps);
+        const availability = modeAvailability(mode.id, caps, screen);
         const isCurrent = mode.id === current;
         const tag = isCurrent ? (
           <span className="tag tag--ok">In use</span>
@@ -50,6 +52,7 @@ export function ViewModeList({ current, onPick }: ViewModeListProps) {
               </span>
               <span className="mode-item__desc">
                 {mode.description}
+                {mode.id === 'ar-place' && caps.isIOS && availability.available && ' On iPhone it opens Apple’s AR viewer.'}
                 {availability.status === 'unsupported' && ` ${availability.reason}`}
               </span>
             </span>

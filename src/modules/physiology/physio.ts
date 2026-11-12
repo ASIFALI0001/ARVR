@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { assetUrl } from '../../three/assets';
 import { loadGLTF } from '../../three/gltf';
+import { fitTo, realSize, type ArOptions } from '../../xr/ar/arTypes';
 import { forgetFailedParts, requestSystem, useAtlasModels, type SystemModel } from '../anatomy/atlasModel';
 import type { SystemId } from '../anatomy/systems';
 
@@ -27,6 +28,23 @@ export const CLOSE_UPS = {
   heart: closeUp('heart.glb'),
   neuron: closeUp('neuron.glb'),
   alveoli: closeUp('alveoli.glb'),
+};
+
+/** AR sizes for an organ: its real size (the models are in metres), or big on a table. */
+export const AR_ORGAN: ArOptions = {
+  sizes: [
+    { id: 'real', label: 'Real size', scale: realSize },
+    { id: 'big', label: 'Big', scale: fitTo(0.6) },
+  ],
+};
+/** The brain is labelled on its left side, so that side faces you. */
+export const AR_BRAIN: ArOptions = { ...AR_ORGAN, facing: 'left' };
+/** AR sizes for magnified close-ups (a nerve cell, air sacs). */
+export const AR_CLOSE_UP: ArOptions = {
+  sizes: [
+    { id: 'table', label: 'Table', scale: fitTo(0.35) },
+    { id: 'big', label: 'Big', scale: fitTo(1) },
+  ],
 };
 
 /** Model credits, shown under every info card (the CC BY licences ask for them). */

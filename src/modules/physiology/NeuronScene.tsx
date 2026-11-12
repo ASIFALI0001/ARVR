@@ -170,7 +170,9 @@ export function NeuronScene({ labels, onInfo }: { labels: boolean; onInfo: (info
     if (!isTap(event)) return;
     event.stopPropagation();
     haptic();
-    const part = partAt(String(event.object.userData.part ?? ''), -event.point.y);
+    // Along the cell = down the screen, in the scene's own space (it is moved and scaled in AR).
+    const local = scene.parent ? scene.parent.worldToLocal(event.point.clone()) : event.point;
+    const part = partAt(String(event.object.userData.part ?? ''), -local.y);
     onInfo(NEURON_INFO[part]);
   };
 

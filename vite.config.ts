@@ -65,6 +65,8 @@ export default defineConfig(({ command, mode }) => ({
     __LAN_URL__: JSON.stringify(command === 'serve' ? lanUrl(DEV_PORT) : ''),
     __CLOSE_UP_VERSIONS__: JSON.stringify(closeUpVersions()),
   },
+  // One three.js for everything (the dev-only WebXR emulator ships its own older copy).
+  resolve: { dedupe: ['three'] },
   server: { host: true, port: DEV_PORT },
   preview: { host: true, port: 4173 },
   build: {

@@ -12,7 +12,7 @@ import { CameraRig, Label3D, StudioLights, XrayGhost } from '../anatomy/sceneKit
 import { frameBox, spreadLabels, type LabelSpec } from '../anatomy/sceneUtils';
 import { InfoSheet, PhysioShell, type PartInfo } from './common';
 import { NeuronScene } from './NeuronScene';
-import { CLOSE_UPS, CREDITS, isShot, useCloseUp, usePhysioModels } from './physio';
+import { AR_BRAIN, AR_CLOSE_UP, CLOSE_UPS, CREDITS, isShot, useCloseUp, usePhysioModels } from './physio';
 import { OrganLook, buildSubset, createSubsetRaycast, rules, type OrganSubset } from './organKit';
 
 const FRONTAL = 0;
@@ -170,6 +170,7 @@ export default function BrainModule() {
       loading={!models || (closeUp && neuron.status === 'loading')}
       failed={failed || (closeUp && neuron.status === 'error')}
       onRetry={failed ? retry : neuron.retry}
+      ar={closeUp ? AR_CLOSE_UP : AR_BRAIN}
       onPointerMissed={close}
       scene={
         models &&

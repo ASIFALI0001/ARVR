@@ -10,6 +10,7 @@ import { Button } from '../../ui/controls';
 import { IconPlay } from '../../ui/icons';
 import { ANATOMY_BACKGROUND } from '../anatomy/sceneUtils';
 import type { Rhythm } from './physio';
+import type { ArOptions } from '../../xr/ar/arTypes';
 
 export interface PhysioShellProps {
   title: string;
@@ -23,9 +24,11 @@ export interface PhysioShellProps {
   onRetry: () => void;
   onPointerMissed?: () => void;
   clipping?: boolean;
+  /** AR "Place in Room" sizes for what is shown. */
+  ar?: ArOptions;
 }
 
-export function PhysioShell({ title, subtitle, scene, children, loading, failed, onRetry, onPointerMissed, clipping }: PhysioShellProps) {
+export function PhysioShell({ title, subtitle, scene, children, loading, failed, onRetry, onPointerMissed, clipping, ar }: PhysioShellProps) {
   return (
     <ModuleShell title={title} subtitle={subtitle} backTo="/anatomy" topic="anatomy">
       <XRViewer
@@ -33,6 +36,7 @@ export function PhysioShell({ title, subtitle, scene, children, loading, failed,
         gl={{ alpha: true, localClippingEnabled: clipping }}
         background={ANATOMY_BACKGROUND}
         onPointerMissed={onPointerMissed}
+        ar={ar}
       >
         {scene}
       </XRViewer>

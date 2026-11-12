@@ -14,6 +14,7 @@ import { SECONDS_PER_YEAR_AT_1X } from './solarSystemData';
 import { Moon } from './Moon';
 import { registerBody, unregisterBody } from './bodyRegistry';
 import { Text3D } from '../../../three/Text3D';
+import { useAr } from '../../../xr/ar/arTypes';
 import { textureUrl } from '../../../three/assets';
 import { useTextureSet } from '../../../three/textures';
 import { useQuality } from '../../../three/quality';
@@ -36,6 +37,8 @@ export function Planet({
   selected,
   onSelect,
 }: PlanetProps) {
+  // Names grow in AR, where the whole system can be just a metre wide.
+  const { labelScale } = useAr();
   const orbitRef = useRef<THREE.Group>(null);
   const meshRef = useRef<THREE.Mesh>(null);
   const cloudsRef = useRef<THREE.Mesh>(null);
@@ -187,7 +190,7 @@ export function Planet({
 
       {/* Label */}
       {(showLabels || hovered || selected) && (
-        <Billboard position={[0, radius + 0.4, 0]}>
+        <Billboard position={[0, radius + 0.4, 0]} scale={labelScale}>
           <Text3D
             fontSize={Math.max(0.32, radius * 0.45)}
             color={selected ? '#ffe08a' : '#ffffff'}

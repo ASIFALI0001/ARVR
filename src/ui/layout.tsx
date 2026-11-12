@@ -1,6 +1,7 @@
 // Layout pieces: full-screen loader, top bar, module shell, error boundary.
-import { Component, useEffect, useLayoutEffect, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
+import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
 import { clearViewInset, setViewInset } from './viewInsets';
+import { ModuleContext, type ArLook } from './moduleContext';
 import { goBack, navigate, setQuery, useRoute } from '../router/router';
 import { useFullscreen } from '../hooks/useFullscreen';
 import { useWakeLock } from '../hooks/useWakeLock';
@@ -76,6 +77,9 @@ export function ModuleShell({ title, subtitle, backTo, topic, actions, viewModes
   const modeInfo = VIEW_MODES.find((m) => m.id === mode) ?? VIEW_MODES[0];
   const [modesOpen, setModesOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const [arSupported, setArSupported] = useState(false);
+  const [arLook, setArLook] = useState<ArLook>('none');
+  const moduleContext = useMemo(() => ({ setArSupported, setArLook }), []);
 
   // Report how much of the top is covered (top bar + floating top panels) so
   // the 3D view keeps the model in the free area. Re-measured after each render.
@@ -102,43 +106,47 @@ export function ModuleShell({ title, subtitle, backTo, topic, actions, viewModes
   });
   useEffect(() => () => clearViewInset('module-chrome'), []);
 
+  const classes = ['module', `topic-${topic}`, query.has('shot') && 'module--shot', arLook !== 'none' && 'is-ar', arLook === 'overlay' && 'is-ar-overlay'];
   return (
-    <div ref={rootRef} className={['module', `topic-${topic}`, query.has('shot') && 'module--shot'].filter(Boolean).join(' ')}>
-      <div className="module__stage">{children}</div>
-      <TopBar
-        title={title}
-        subtitle={subtitle}
-        backTo={backTo}
-        right={
-          <>
-            {actions}
-            {viewModes && (
-              <button
-                type="button"
-                className="btn mode-chip"
-                aria-label={`View mode: ${modeInfo.name}. Tap to change.`}
-                onClick={() => setModesOpen(true)}
-              >
-                <IconEye size={20} />
-                {modeInfo.short}
-              </button>
-            )}
-            <FullscreenButton />
-          </>
-        }
-      />
-      {modesOpen && (
-        <BottomSheet modal title="How do you want to view this?" initialSnap="full" onClose={() => setModesOpen(false)}>
-          <ViewModeList
-            current={mode}
-            onPick={(next) => {
-              setModesOpen(false);
-              setQuery({ mode: next === '3d' ? undefined : next }, { replace: false });
-            }}
-          />
-        </BottomSheet>
-      )}
-    </div>
+    <ModuleContext.Provider value={moduleContext}>
+      <div ref={rootRef} className={classes.filter(Boolean).join(' ')}>
+        <div className="module__stage">{children}</div>
+        <TopBar
+          title={title}
+          subtitle={subtitle}
+          backTo={backTo}
+          right={
+            <>
+              {actions}
+              {viewModes && (
+                <button
+                  type="button"
+                  className="btn mode-chip"
+                  aria-label={`View mode: ${modeInfo.name}. Tap to change.`}
+                  onClick={() => setModesOpen(true)}
+                >
+                  <IconEye size={20} />
+                  {modeInfo.short}
+                </button>
+              )}
+              <FullscreenButton />
+            </>
+          }
+        />
+        {modesOpen && (
+          <BottomSheet modal title="How do you want to view this?" initialSnap="full" onClose={() => setModesOpen(false)}>
+            <ViewModeList
+              current={mode}
+              screen={{ ar: arSupported }}
+              onPick={(next) => {
+                setModesOpen(false);
+                setQuery({ mode: next === '3d' ? undefined : next }, { replace: false });
+              }}
+            />
+          </BottomSheet>
+        )}
+      </div>
+    </ModuleContext.Provider>
   );
 }
 

@@ -1,14 +1,24 @@
-// One 3D viewer for every module. Today it provides the 3D mode; later phases
-// add Magic Window, Cardboard, AR Place and AR Marker here, so each module gets
-// all view modes from the same code.
-import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+// One 3D viewer for every module: the 3D mode and AR "Place in Room" (WebXR on
+// Android, AR Quick Look on iPhone). Later phases add Magic Window, Cardboard and
+// AR Marker here, so each module gets all view modes from the same code.
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Canvas, useFrame, useThree, type CanvasProps, type RootState } from '@react-three/fiber';
 import { AdaptiveDpr, PerformanceMonitor, useProgress } from '@react-three/drei';
-import type { PerspectiveCamera } from 'three';
+import type { Group, PerspectiveCamera } from 'three';
 import { stepQuality, useQuality } from '../three/quality';
 import { usePageVisible } from '../hooks/usePageVisible';
+import { useRoute } from '../router/router';
 import { Button } from '../ui/controls';
+import { useModuleContext } from '../ui/moduleContext';
 import { getViewInsets } from '../ui/viewInsets';
+import { ArLayer } from './ar/ArLayer';
+import { ArStage } from './ar/ArStage';
+import type { ArOptions } from './ar/arTypes';
+import { useArController, type ArKind } from './ar/useArController';
+import { useDeviceCapabilities } from './capabilities';
+
+/** The WebXR part of AR, loaded only when AR is opened. */
+const ArXr = lazy(() => import('./ar/ArXr'));
 
 export interface XRViewerProps {
   /** The scene (lights, models, controls). */
@@ -19,13 +29,33 @@ export interface XRViewerProps {
   onPointerMissed?: CanvasProps['onPointerMissed'];
   /** CSS colour behind the canvas while it loads. */
   background?: string;
+  /** AR "Place in Room" for this screen (sizes to choose from…); without it the screen has no AR. */
+  ar?: ArOptions;
 }
 
 const IGNORE_DECLINE_MS = 4000; // first seconds include shader compiles and texture uploads
 
-export function XRViewer({ children, camera, gl, onPointerMissed, background = '#000' }: XRViewerProps) {
+export function XRViewer({ children, camera, gl, onPointerMissed, background = '#000', ar }: XRViewerProps) {
   const quality = useQuality();
   const visible = usePageVisible();
+  const { query } = useRoute();
+  const caps = useDeviceCapabilities();
+  const { setArSupported, setArLook } = useModuleContext();
+  const wantsAr = ar != null && query.get('mode') === 'ar-place';
+  const arKind: ArKind | null = !wantsAr ? null : caps.webxrAR ? 'webxr' : caps.quickLook ? 'quicklook' : null;
+  const getState = useRef<RootState['get'] | null>(null);
+  const contentRef = useRef<Group>(null);
+  const getCamera = useCallback(() => getState.current?.().camera ?? null, []);
+  const arc = useArController(arKind, ar, getCamera, contentRef);
+  const inAr = arc.active;
+
+  const hasAr = ar != null;
+  useEffect(() => setArSupported(hasAr), [setArSupported, hasAr]);
+  useEffect(() => setArLook(inAr ? (arc.overlay ? 'overlay' : 'ui') : 'none'), [setArLook, inAr, arc.overlay]);
+  useEffect(() => () => setArLook('none'), [setArLook]);
+  // In AR, taps reach the 3D parts only once the model stands in the room.
+  const sceneTaps = !inAr || arc.placed;
+  useEffect(() => getState.current?.().setEvents({ enabled: sceneTaps }), [sceneTaps]);
   // Antialias can only be chosen when the WebGL context is created.
   const [antialias] = useState(quality.antialias);
   const [canvasKey, setCanvasKey] = useState(0);
@@ -44,6 +74,7 @@ export function XRViewer({ children, camera, gl, onPointerMissed, background = '
 
   const onCreated = useCallback((state: RootState) => {
     createdAt.current = performance.now();
+    getState.current = state.get;
     const canvas = state.gl.domElement;
     const onLost = (event: Event) => {
       event.preventDefault(); // allow the browser to restore the context
@@ -67,24 +98,33 @@ export function XRViewer({ children, camera, gl, onPointerMissed, background = '
   const onIncline = useCallback(() => stepQuality(1), []);
 
   return (
-    <div className="xr-viewer" style={{ background }}>
+    <div className="xr-viewer" style={{ background }} {...arc.pointerHandlers}>
       <Canvas
         key={canvasKey}
         dpr={quality.dpr}
         camera={camera}
         gl={{ antialias, powerPreference: 'high-performance', ...gl }}
         performance={{ min: 0.6 }}
-        frameloop={visible ? 'always' : 'never'}
+        frameloop={visible || inAr ? 'always' : 'never'}
         onPointerMissed={onPointerMissed}
         onCreated={onCreated}
       >
-        <PerformanceMonitor onDecline={onDecline} onIncline={onIncline} flipflops={4} onFallback={onDecline} />
-        <AdaptiveDpr />
-        <ViewOffsetRig />
+        {/* Resolution and the camera's view offset belong to the 3D view; an AR session sets its own. */}
+        {!inAr && <PerformanceMonitor onDecline={onDecline} onIncline={onIncline} flipflops={4} onFallback={onDecline} />}
+        {!inAr && <AdaptiveDpr />}
+        {!inAr && <ViewOffsetRig />}
         <ShotCamera />
-        <Suspense fallback={null}>{children}</Suspense>
+        <ArStage placement={arc.placement} size={arc.size} active={inAr} contentRef={contentRef}>
+          <Suspense fallback={null}>{children}</Suspense>
+        </ArStage>
+        {arc.store && (
+          <Suspense fallback={null}>
+            <ArXr store={arc.store} onConnected={arc.onConnected} placement={arc.placement} placed={arc.placed} onSurface={arc.onSurface} onPlaced={arc.onPlaced} />
+          </Suspense>
+        )}
       </Canvas>
       <SceneProgress />
+      {wantsAr && <ArLayer ar={arc} />}
       {contextLost && (
         <div className="overlay" role="alert">
           <div className="overlay__card glass">

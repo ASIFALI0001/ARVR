@@ -18,7 +18,12 @@ export const VIEW_MODES: readonly ViewModeInfo[] = [
 ];
 
 /** Modes built so far. This list grows phase by phase (see PHASES.md). */
-export const IMPLEMENTED_MODES: readonly ViewMode[] = ['3d'];
+export const IMPLEMENTED_MODES: readonly ViewMode[] = ['3d', 'ar-place'];
+
+/** What the current screen offers (AR needs the screen's support, not just the phone's). */
+export interface ScreenModes {
+  ar?: boolean;
+}
 
 export interface ModeAvailability {
   available: boolean;
@@ -27,7 +32,7 @@ export interface ModeAvailability {
   status: 'ok' | 'soon' | 'unsupported' | 'checking';
 }
 
-export function modeAvailability(mode: ViewMode, caps: DeviceCapabilities): ModeAvailability {
+export function modeAvailability(mode: ViewMode, caps: DeviceCapabilities, screen: ScreenModes = {}): ModeAvailability {
   let reason: string | undefined;
   let checking = false;
   switch (mode) {
@@ -37,8 +42,10 @@ export function modeAvailability(mode: ViewMode, caps: DeviceCapabilities): Mode
       else if (!caps.gyro) reason = 'Needs a phone with a motion sensor.';
       break;
     case 'ar-place':
-      if (caps.isIOS) reason = 'iPhone has no WebXR AR yet — use AR — Marker instead.';
-      else if (!caps.ready) checking = true;
+      if (!caps.secure) reason = 'Needs a secure (https://) link.';
+      else if (caps.isIOS) {
+        if (!caps.quickLook) reason = 'Needs Safari on iPhone or iPad.';
+      } else if (!caps.ready) checking = true;
       else if (!caps.webxrAR) reason = 'Needs an Android phone with Chrome and Google Play Services for AR.';
       break;
     case 'ar-marker':
@@ -51,6 +58,7 @@ export function modeAvailability(mode: ViewMode, caps: DeviceCapabilities): Mode
   if (reason) return { available: false, reason, status: 'unsupported' };
   if (checking) return { available: false, reason: 'Checking this phone…', status: 'checking' };
   if (!IMPLEMENTED_MODES.includes(mode)) return { available: false, reason: 'Coming soon', status: 'soon' };
+  if (mode === 'ar-place' && !screen.ar) return { available: false, reason: 'Not on this screen yet', status: 'soon' };
   return { available: true, status: 'ok' };
 }
 

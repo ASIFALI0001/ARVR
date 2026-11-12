@@ -14,6 +14,15 @@ import { AtlasScene, type AtlasFocus, type AtlasSelection, type AtlasSlice, type
 import { ANATOMY_BACKGROUND } from './sceneUtils';
 import { searchAtlas, type SearchResult } from './search';
 import { isSystemId, SYSTEM_IDS, SYSTEMS, systemDef, tissueDef, type SystemId } from './systems';
+import type { ArOptions } from '../../xr/ar/arTypes';
+
+/** AR: the body at life size (its feet on the floor, organs at their real height) or 30 cm tall on a table. */
+const ATLAS_AR: ArOptions = {
+  sizes: [
+    { id: 'life', label: 'Life size', scale: () => 1, rest: 'origin' },
+    { id: 'table', label: 'Tabletop', scale: () => 0.3 / 1.75, rest: 'origin' },
+  ],
+};
 
 type Mode = 'single' | 'overlay';
 type Panel = 'none' | 'layers' | 'search' | 'help';
@@ -51,6 +60,8 @@ const SLICE_AXES: Array<{ value: SliceAxis; label: string }> = [
 export default function AnatomyAtlas() {
   const parts = use(getParts());
   const { query } = useRoute();
+  // In AR the phone is the camera: the buttons that move the 3D camera are hidden.
+  const arMode = query.get('mode') === 'ar-place';
   const [initial] = useState(() => initialState(query));
   const [mode, setMode] = useState<Mode>(initial.mode);
   const [current, setCurrent] = useState<SystemId>(initial.current);
@@ -200,6 +211,7 @@ export default function AnatomyAtlas() {
         gl={{ alpha: true, localClippingEnabled: true }}
         background={ANATOMY_BACKGROUND}
         onPointerMissed={() => setSelection(null)}
+        ar={ATLAS_AR}
       >
         <AtlasScene
           models={models}
@@ -304,9 +316,11 @@ export default function AnatomyAtlas() {
             <IconButton label="Search the body" onClick={() => setPanel('search')}>
               <IconSearch />
             </IconButton>
-            <IconButton label="Reset view" onClick={() => setResetToken((n) => n + 1)}>
-              <IconReset />
-            </IconButton>
+            {!arMode && (
+              <IconButton label="Reset view" onClick={() => setResetToken((n) => n + 1)}>
+                <IconReset />
+              </IconButton>
+            )}
           </div>
         </div>
       )}
@@ -318,20 +332,26 @@ export default function AnatomyAtlas() {
           subtitle={info.subtitle}
           onClose={() => setSelection(null)}
           footer={
-            <div className="btn-row">
-              <Button variant="primary" icon={<IconTarget />} onClick={() => flyTo(activeSelection)}>
-                Zoom to it
-              </Button>
-              {info.animation ? (
-                <Button icon={<IconPlay />} onClick={() => navigate(`/anatomy/${info.animation?.view}`)}>
-                  {info.animation.title}
-                </Button>
-              ) : (
-                <Button icon={<IconReset />} onClick={() => setResetToken((n) => n + 1)}>
-                  Reset view
-                </Button>
-              )}
-            </div>
+            arMode && !info.animation ? undefined : (
+              <div className="btn-row">
+                {!arMode && (
+                  <Button variant="primary" icon={<IconTarget />} onClick={() => flyTo(activeSelection)}>
+                    Zoom to it
+                  </Button>
+                )}
+                {info.animation ? (
+                  <Button icon={<IconPlay />} onClick={() => navigate(`/anatomy/${info.animation?.view}`)}>
+                    {info.animation.title}
+                  </Button>
+                ) : (
+                  !arMode && (
+                    <Button icon={<IconReset />} onClick={() => setResetToken((n) => n + 1)}>
+                      Reset view
+                    </Button>
+                  )
+                )}
+              </div>
+            )
           }
         >
           <p>{info.text}</p>

@@ -97,6 +97,11 @@ export function navigate(to: string, opts: { replace?: boolean; direction?: Dire
   commit(opts.direction ?? (opts.replace ? 'none' : 'forward'));
 }
 
+/** True when the previous history entry belongs to this app (so `history.back()` stays inside it). */
+export function canGoBack(): boolean {
+  return currentIdx() > 0;
+}
+
 /** Change some query values of the current route (default: replace, no new history entry). */
 export function setQuery(patch: Record<string, string | undefined>, opts: { replace?: boolean } = { replace: true }): void {
   const { path, query } = parseHash(readHash());

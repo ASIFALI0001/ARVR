@@ -8,6 +8,7 @@ import { moonMeanMotionPerSecond, rotationSpeedPerSecond, deterministicPhase } f
 import { SECONDS_PER_YEAR_AT_1X } from './solarSystemData';
 import { registerBody, unregisterBody } from './bodyRegistry';
 import { Text3D } from '../../../three/Text3D';
+import { useAr } from '../../../xr/ar/arTypes';
 import { textureUrl } from '../../../three/assets';
 import { useTextureSet } from '../../../three/textures';
 import { haptic, isTap } from '../../../three/interaction';
@@ -20,6 +21,8 @@ interface MoonProps {
 }
 
 export function Moon({ data, scaleMode, selected, onSelect }: MoonProps) {
+  // Names grow in AR, where the whole system can be just a metre wide.
+  const { labelScale } = useAr();
   const orbitRef = useRef<THREE.Group>(null);
   const meshRef = useRef<THREE.Mesh>(null);
   const meanAnomalyRef = useRef<number>(deterministicPhase(data.id));
@@ -101,7 +104,7 @@ export function Moon({ data, scaleMode, selected, onSelect }: MoonProps) {
       </mesh>
 
       {(selected || hovered) && (
-        <Billboard position={[0, radius + 0.25, 0]}>
+        <Billboard position={[0, radius + 0.25, 0]} scale={labelScale}>
           <Text3D fontSize={0.28} color="#ffffff" anchorX="center" anchorY="bottom" outlineWidth={0.015} outlineColor="#000000">
             {data.name}
           </Text3D>

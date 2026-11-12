@@ -1,7 +1,8 @@
 // What can this device do? One place that every view-mode button reads from.
 // Quick checks run immediately; WebXR support and the GPU tier are async.
 //
-// QA: fake a weaker device with ?caps=noar,novr,nogyro,nocamera,ios,android,lowgpu
+// QA: fake a device with ?caps=noar,novr,nogyro,nocamera,ios,android,lowgpu (weaker)
+// or ?caps=ar,quicklook (AR in the desktop emulator / the iPhone export path)
 import { useSyncExternalStore } from 'react';
 import { assetUrl } from '../three/assets';
 import { initQualityFromGpu } from '../three/quality';
@@ -19,6 +20,8 @@ export interface DeviceCapabilities {
   secure: boolean;
   /** WebXR `immersive-ar` (Android Chrome + ARCore). */
   webxrAR: boolean;
+  /** Apple AR Quick Look (iPhone / iPad Safari): `<a rel="ar">` links to USDZ files. */
+  quickLook: boolean;
   /** WebXR `immersive-vr` (real headset). */
   webxrVR: boolean;
   gyro: boolean;
@@ -47,6 +50,12 @@ function detectSync(): DeviceCapabilities {
   const needsPermission =
     orientation && typeof (window.DeviceOrientationEvent as unknown as { requestPermission?: unknown }).requestPermission === 'function';
   const root = document.documentElement as HTMLElement & { webkitRequestFullscreen?: unknown };
+  let quickLook = false;
+  try {
+    quickLook = document.createElement('a').relList.supports('ar');
+  } catch {
+    /* old browser */
+  }
   return {
     ready: false,
     isIOS,
@@ -57,6 +66,7 @@ function detectSync(): DeviceCapabilities {
     secure,
     webxrAR: false,
     webxrVR: false,
+    quickLook,
     gyro: orientation && isMobile && secure,
     gyroNeedsPermission: needsPermission,
     camera: secure && !!navigator.mediaDevices?.getUserMedia,
@@ -74,7 +84,9 @@ function applyOverrides(caps: DeviceCapabilities): DeviceCapabilities {
   const flags = raw.split(',').map((f) => f.trim().toLowerCase()).filter(Boolean);
   const next = { ...caps, overrides: flags };
   for (const flag of flags) {
-    if (flag === 'noar') next.webxrAR = false;
+    if (flag === 'noar') Object.assign(next, { webxrAR: false, quickLook: false });
+    if (flag === 'ar') next.webxrAR = true; // desktop testing with the WebXR emulator (dev)
+    if (flag === 'quicklook') next.quickLook = true;
     if (flag === 'novr') next.webxrVR = false;
     if (flag === 'nogyro') next.gyro = false;
     if (flag === 'nocamera') next.camera = false;

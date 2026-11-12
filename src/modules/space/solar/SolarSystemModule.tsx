@@ -6,12 +6,24 @@ import { CameraRig } from './CameraRig';
 import { sim } from './simStore';
 import { findBodyById, MAX_TRUE_DISTANCE, MAX_VISUAL_DISTANCE, type BodyData, type MoonData } from './solarSystemData';
 import { ModuleShell } from '../../../ui/layout';
+import { useRoute } from '../../../router/router';
+import { HideInAr } from '../../../xr/ar/ArStage';
+import type { ArOptions } from '../../../xr/ar/arTypes';
 import { XRViewer } from '../../../xr/XRViewer';
 import { BottomSheet } from '../../../ui/BottomSheet';
 import { Button, IconButton, SegmentedControl, Slider, Toggle } from '../../../ui/controls';
 import { IconHelp, IconPause, IconReset, IconSliders, IconTarget } from '../../../ui/icons';
 
 type ScaleMode = 'visual' | 'true';
+
+/** AR: a 1 m model floating over a table, or the Sun in the middle of the room with the planets around you. */
+const SOLAR_AR: ArOptions = {
+  frame: [-30, -1, -30, 30, 1, 30],
+  sizes: [
+    { id: 'table', label: 'Tabletop', scale: () => 0.5 / 30, rest: 'center', lift: 0.3, shadow: false, labelScale: 3 },
+    { id: 'room', label: 'Walk inside', scale: () => 2.6 / 26, rest: 'center', lift: 1.2, shadow: false, labelScale: 1.5 },
+  ],
+};
 type Panel = 'none' | 'controls' | 'help';
 
 const SPEED_PRESETS = [
@@ -44,7 +56,10 @@ function bodySubtitle(found: { data: BodyData | MoonData; isMoon: boolean; paren
 }
 
 export default function SolarSystemModule() {
-  const [scaleMode, setScaleMode] = useState<ScaleMode>('visual');
+  const [chosenScale, setScaleMode] = useState<ScaleMode>('visual');
+  // True scale does not fit in a room: AR always uses the visual scale.
+  const arMode = useRoute().query.get('mode') === 'ar-place';
+  const scaleMode: ScaleMode = arMode ? 'visual' : chosenScale;
   const [timeSpeed, setTimeSpeed] = useState(1);
   const [showOrbits, setShowOrbits] = useState(true);
   const [showLabels, setShowLabels] = useState(true);
@@ -90,9 +105,12 @@ export default function SolarSystemModule() {
         </IconButton>
       }
     >
-      <XRViewer camera={{ position: [0, 25, 45], fov: 55, near: 0.01, far: 5000 }} onPointerMissed={() => setSelectedId(null)}>
+      <XRViewer camera={{ position: [0, 25, 45], fov: 55, near: 0.01, far: 5000 }} onPointerMissed={() => setSelectedId(null)} ar={SOLAR_AR}>
         <ambientLight intensity={0.18} />
-        <Stars />
+        {/* In AR the room is the background, and the phone is the camera. */}
+        <HideInAr>
+          <Stars />
+        </HideInAr>
         <SolarSystem
           scaleMode={scaleMode}
           showOrbits={showOrbits}
@@ -101,15 +119,17 @@ export default function SolarSystemModule() {
           onSelect={handleSelect}
         />
         <CameraRig selectedId={selectedId} scaleMode={scaleMode} flyToken={flyToken} resetToken={resetToken} />
-        <OrbitControls
-          enablePan
-          enableZoom
-          enableRotate
-          minDistance={0.5}
-          maxDistance={scaleMode === 'true' ? MAX_TRUE_DISTANCE * 1.5 : MAX_VISUAL_DISTANCE * 3}
-          makeDefault
-          regress
-        />
+        <HideInAr>
+          <OrbitControls
+            enablePan
+            enableZoom
+            enableRotate
+            minDistance={0.5}
+            maxDistance={scaleMode === 'true' ? MAX_TRUE_DISTANCE * 1.5 : MAX_VISUAL_DISTANCE * 3}
+            makeDefault
+            regress
+          />
+        </HideInAr>
       </XRViewer>
 
       {!hasSelected && panel === 'none' && (
@@ -131,9 +151,12 @@ export default function SolarSystemModule() {
             <IconButton label="Controls" onClick={() => setPanel('controls')}>
               <IconSliders />
             </IconButton>
-            <IconButton label="Reset view" onClick={resetView}>
-              <IconReset />
-            </IconButton>
+            {/* In AR the phone is the camera: no camera buttons. */}
+            {!arMode && (
+              <IconButton label="Reset view" onClick={resetView}>
+                <IconReset />
+              </IconButton>
+            )}
           </div>
         </div>
       )}
@@ -145,14 +168,16 @@ export default function SolarSystemModule() {
           subtitle={bodySubtitle(selected)}
           onClose={() => setSelectedId(null)}
           footer={
-            <div className="btn-row">
-              <Button variant="primary" icon={<IconTarget />} onClick={() => setFlyToken((n) => n + 1)}>
-                Fly here
-              </Button>
-              <Button icon={<IconReset />} onClick={resetView}>
-                Overview
-              </Button>
-            </div>
+            arMode ? undefined : (
+              <div className="btn-row">
+                <Button variant="primary" icon={<IconTarget />} onClick={() => setFlyToken((n) => n + 1)}>
+                  Fly here
+                </Button>
+                <Button icon={<IconReset />} onClick={resetView}>
+                  Overview
+                </Button>
+              </div>
+            )
           }
         >
           <p>{selected.data.info}</p>
@@ -169,23 +194,25 @@ export default function SolarSystemModule() {
 
       {panel === 'controls' && !selected && (
         <BottomSheet title="Controls" onClose={() => setPanel('none')}>
-          <div className="sheet__section">
-            <div className="sheet__label">Scale</div>
-            <SegmentedControl
-              label="Scale"
-              value={scaleMode}
-              options={[
-                { value: 'visual', label: 'Visual' },
-                { value: 'true', label: 'True scale' },
-              ]}
-              onChange={setScaleMode}
-            />
-            <p className="field__hint" style={{ marginTop: 6 }}>
-              {scaleMode === 'visual'
-                ? 'Sizes and distances are squeezed so every planet is easy to see.'
-                : 'Real distances (1 AU = 8 units): see how empty space really is! The Sun is drawn smaller than real so it does not cover Mercury.'}
-            </p>
-          </div>
+          {!arMode && (
+            <div className="sheet__section">
+              <div className="sheet__label">Scale</div>
+              <SegmentedControl
+                label="Scale"
+                value={scaleMode}
+                options={[
+                  { value: 'visual', label: 'Visual' },
+                  { value: 'true', label: 'True scale' },
+                ]}
+                onChange={setScaleMode}
+              />
+              <p className="field__hint" style={{ marginTop: 6 }}>
+                {scaleMode === 'visual'
+                  ? 'Sizes and distances are squeezed so every planet is easy to see.'
+                  : 'Real distances (1 AU = 8 units): see how empty space really is! The Sun is drawn smaller than real so it does not cover Mercury.'}
+              </p>
+            </div>
+          )}
           <div className="sheet__section">
             <Slider
               label="Time speed"

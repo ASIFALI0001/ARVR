@@ -3,6 +3,7 @@ import { Planet } from './Planet';
 import { OrbitLine } from './OrbitLine';
 import { AsteroidBelt } from './AsteroidBelt';
 import { PLANETS, SUN } from './solarSystemData';
+import { useAr } from '../../../xr/ar/arTypes';
 
 interface SolarSystemProps {
   scaleMode: 'visual' | 'true';
@@ -19,6 +20,8 @@ export function SolarSystem({
   selectedId,
   onSelect,
 }: SolarSystemProps) {
+  // Over a bright real room the faint orbit lines would vanish.
+  const { active: inAr } = useAr();
   return (
     <group>
       <Sun scaleMode={scaleMode} selected={selectedId === SUN.id} onSelect={onSelect} />
@@ -33,7 +36,7 @@ export function SolarSystem({
                 semiMajorAxis={semiMajor}
                 eccentricity={body.eccentricity}
                 color={body.id === selectedId ? '#ffd966' : '#9bb3ff'}
-                opacity={body.id === selectedId ? 0.6 : 0.22}
+                opacity={body.id === selectedId ? 0.6 : inAr ? 0.5 : 0.22}
               />
             )}
             <Planet

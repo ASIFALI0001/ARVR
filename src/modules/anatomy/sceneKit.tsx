@@ -17,6 +17,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { Text3D } from '../../three/Text3D';
 import { haptic, isTap } from '../../three/interaction';
 import { getViewInsets } from '../../ui/viewInsets';
+import { useAr } from '../../xr/ar/arTypes';
 import { noRaycast, xrayCacheKey, xrayShader, type CameraFocus, type FrameBox, type LabelSpec } from './sceneUtils';
 
 
@@ -57,7 +58,7 @@ export function StudioLights({ intensity = 1 }: { intensity?: number }) {
  */
 export function XrayGhost({ geometry, opacity, order = 10 }: { geometry: BufferGeometry; opacity: number; order?: number }) {
   return (
-    <group>
+    <group userData={{ arExport: false }}>
       <mesh geometry={geometry} renderOrder={order} raycast={noRaycast}>
         <meshBasicMaterial colorWrite={false} transparent side={DoubleSide} />
       </mesh>
@@ -79,6 +80,9 @@ export function XrayGhost({ geometry, opacity, order = 10 }: { geometry: BufferG
 
 // ---------------------------------------------------------------- labels
 
+/** Labels and see-through layers are left out of AR Quick Look exports. */
+const NO_EXPORT = { arExport: false };
+
 const LABEL_FONT = 0.045; // local units; scaled so the text stays ~15 px tall on screen
 const LABEL_PX = 15;
 const LABEL_DX = 0.07; // leader line length to the side
@@ -89,21 +93,26 @@ export function Label3D({ spec, onTap, scale = 1 }: { spec: LabelSpec; onTap?: (
   const scaleRef = useRef<Group>(null);
   const world = useMemo(() => new Vector3(), []);
   const eye = useMemo(() => new Vector3(), []);
+  const parentScale = useMemo(() => new Vector3(), []);
 
   useFrame(({ camera, size }) => {
     const group = scaleRef.current;
     if (!group) return;
-    const cam = camera as PerspectiveCamera;
     group.getWorldPosition(world);
-    cam.getWorldPosition(eye);
-    const worldPerPx = (2 * eye.distanceTo(world) * Math.tan((cam.fov * Math.PI) / 360)) / Math.max(1, size.height);
-    group.scale.setScalar(Math.min(2.5, Math.max(0.15, (LABEL_PX * worldPerPx) / LABEL_FONT)) * scale);
+    camera.getWorldPosition(eye);
+    // tan(half the vertical field of view), from the projection: also right for the AR camera.
+    const tanHalfFov = 1 / camera.projectionMatrix.elements[5];
+    const worldPerPx = (2 * eye.distanceTo(world) * tanHalfFov) / Math.max(1, size.height);
+    const target = Math.min(2.5, Math.max(0.15, (LABEL_PX * worldPerPx) / LABEL_FONT)) * scale;
+    // In AR the whole scene is scaled (life size, tabletop, pinch): keep the label's size on screen.
+    const parent = group.parent ? group.parent.getWorldScale(parentScale).x : 1;
+    group.scale.setScalar(target / Math.max(1e-4, parent));
   });
 
   const x = spec.side * LABEL_DX;
   const y = spec.lift;
   return (
-    <group position={spec.anchor}>
+    <group position={spec.anchor} userData={NO_EXPORT}>
       <Billboard>
         <group ref={scaleRef}>
           <mesh renderOrder={70} raycast={noRaycast}>
@@ -170,8 +179,15 @@ interface CameraRigProps {
 /**
  * Orbit camera (one finger turns, pinch zooms, two fingers move) that frames
  * things inside the part of the screen not covered by bars and sheets.
+ * In AR the phone is the camera: the rig only tells AR what to place (its box).
  */
-export function CameraRig({ frame, focus, resetToken = 0, margin = 1.06, view = 'front', minDistance = 0.1, maxDistance = 7 }: CameraRigProps) {
+export function CameraRig(props: CameraRigProps) {
+  const { active, reportFrame } = useAr();
+  useEffect(() => reportFrame(props.frame), [reportFrame, props.frame]);
+  return active ? null : <OrbitRig {...props} />;
+}
+
+function OrbitRig({ frame, focus, resetToken = 0, margin = 1.06, view = 'front', minDistance = 0.1, maxDistance = 7 }: CameraRigProps) {
   const controlsRef = useRef<CameraControlsImpl>(null);
   const get = useThree((state) => state.get);
   const framed = useRef(false);

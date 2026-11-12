@@ -43,7 +43,8 @@ export function Stars() {
   useDisposable(pointGeometry);
 
   return (
-    <group>
+    // Never part of an AR Quick Look export.
+    <group userData={{ arExport: false }}>
       {/* Big sphere with the Milky Way background */}
       <mesh scale={[-1, 1, 1]}>
         <sphereGeometry args={[900, 64, 64]} />

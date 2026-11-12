@@ -6,6 +6,7 @@ import { SUN, SECONDS_PER_YEAR_AT_1X } from './solarSystemData';
 import { sim } from './simStore';
 import { registerBody, unregisterBody } from './bodyRegistry';
 import { Text3D } from '../../../three/Text3D';
+import { useAr } from '../../../xr/ar/arTypes';
 import { textureUrl } from '../../../three/assets';
 import { useTextureSet } from '../../../three/textures';
 import { useQuality } from '../../../three/quality';
@@ -20,6 +21,8 @@ interface SunProps {
 const SUN_TEXTURE = { map: textureUrl('sun.webp') };
 
 export function Sun({ scaleMode, selected, onSelect }: SunProps) {
+  // Names grow in AR, where the whole system can be just a metre wide.
+  const { labelScale } = useAr();
   const groupRef = useRef<THREE.Group>(null);
   const meshRef = useRef<THREE.Mesh>(null);
   const [hovered, setHovered] = useState(false);
@@ -94,7 +97,7 @@ export function Sun({ scaleMode, selected, onSelect }: SunProps) {
 
       {/* Label */}
       {(selected || hovered) && (
-        <Billboard position={[0, radius + 0.5, 0]}>
+        <Billboard position={[0, radius + 0.5, 0]} scale={labelScale}>
           <Text3D fontSize={0.42} color="#ffe08a" anchorX="center" anchorY="bottom" outlineWidth={0.02} outlineColor="#000000">
             Sun
           </Text3D>
