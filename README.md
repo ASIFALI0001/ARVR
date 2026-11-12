@@ -26,8 +26,9 @@ npm run markers        # re-render the AR cards and compile their tracking data 
 ### Test on your phone
 - **Easiest:** open the live link (or scan the QR code shown on the home screen on a laptop).
 - **Local:** `npm run dev`, connect the phone to the same Wi-Fi, open `https://<laptop-IP>:5173` and accept the certificate warning. Camera, motion sensors and WebXR need HTTPS. Offline mode (PWA) only works on the real deploy, not with this self-signed certificate.
-- Fake a weaker device for testing: `?caps=noar,nogyro,ios` and/or `?tier=low` (e.g. `https://localhost:5173/?tier=low#/space/solar`).
+- Fake a weaker device for testing: `?caps=noar,nogyro,ios` and/or `?tier=low` (e.g. `https://localhost:5173/?tier=low#/space/solar`). `?fps` shows the frame rate.
 - AR on a computer: `npm run dev`, then open `https://localhost:5173/?caps=ar#/anatomy/atlas?mode=ar-place`. An emulated headset in a synthetic room stands in for the phone (dev only, and only on `localhost`). `?caps=ios,quicklook` shows the iPhone path (the USDZ file downloads instead of opening).
+- Magic Window and Cardboard on a computer: `?caps=gyro` (no motion sensor there: drag to look around), e.g. `https://localhost:5173/?caps=gyro#/space/solar?mode=magic`. `?caps=vr` shows headset VR with an emulated Quest 3 (dev, `localhost` only).
 
 ## Deploy
 
@@ -49,6 +50,7 @@ src/
   xr/                    XRViewer (one viewer for every view mode), device capabilities, view modes
     ar/                  AR "Place in Room": placement, reticle, gestures, WebXR session, AR Quick Look export
     marker/              AR Marker: camera, MindAR tracking of the printed cards
+    vr/                  Magic Window, Cardboard and headset VR: motion controls, viewpoints, stereo, gaze, 3D menu and cards
   three/                 shared 3D helpers: quality tiers, textures, labels (self-hosted font), dispose
   hooks/                 wake lock, full screen, page visibility, media queries
   pages/                 Home (+ desktop QR code)
@@ -116,6 +118,14 @@ Works on every phone with a camera, iPhone included: tap the **eye** button → 
 - When the card leaves the view the model stays a moment, then shrinks away; it pops back when the card is found again. Exit, leaving the screen or switching apps turns the camera off.
 - Tracking: [MindAR](https://github.com/hiukim/mind-ar-js) 1.2.5 (MIT), its browser build vendored unchanged in `public/vendor/mind-ar-1.2.5/` and driven by our own code (`src/xr/marker/`); it loads only in this mode (364 KB gzip + 0.45–0.6 MB per card).
 - The cards are rendered from the app's own scenes and compiled by `npm run markers` (`scripts/make-markers.mjs`), which also reports how many features each card has (all four beat the old marker pictures).
+
+## Magic Window and VR
+
+- **Motion (Magic Window)**, phones with a motion sensor: move the phone to look around the scene; drag sideways to turn (around the model on anatomy screens), pinch to come closer, **Recenter** (top bar) puts the screen's subject in front again. iPhone asks once to **Allow motion**. Each screen has a viewpoint (`<VrViewpoint>`): in front of the model on the anatomy screens, floating above the planets on the Solar System, at the centre of the sky for the constellations.
+- **VR (Cardboard)**: **Start VR**, turn the phone sideways and put it in a cardboard viewer. Side-by-side stereo with the same motion controls; look at a part and hold still for 1.5 s to select it (a ring fills), and its card floats below it (look at **Close**). Look down for **Recenter** and **Exit VR**, or take the phone out and tap the screen. Android goes full screen in landscape; the quality steps down one tier while two views are drawn.
+- **VR headset** (Quest, Pico or a computer with a headset; never offered on phones): **Enter VR** starts WebXR; controllers or hands point at parts and select them, with the same 3D menu and cards.
+
+Code: `src/xr/vr/` (`vrCamera` motion controls and viewpoints, `VrRig` stereo + gaze cursor, `VrPanels` 3D menu and card, `useVrController` permission, full screen and the headset session). Info sheets show in VR when they pass their text as `<BottomSheet vr=…>`.
 
 ## Anatomy models: how they are made
 

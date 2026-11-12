@@ -1,7 +1,7 @@
 # Project Progress — EduXR (Anatomy + Solar System)
 
-Overall: 5 / 8 phases done (63%)
-[█████████████░░░░░░░] 63%
+Overall: 6 / 8 phases done (75%)
+[███████████████░░░░░] 75%
 
 | Phase | Name | Status | Completed on |
 |---|---|---|---|
@@ -11,7 +11,7 @@ Overall: 5 / 8 phases done (63%)
 | 2b | Real physiology + UI redesign (extra, from your feedback) | ✅ Done | 2026-11-12 |
 | 3 | AR — Place in Room | ✅ Done | 2026-11-12 |
 | 4 | AR — Marker | ✅ Done | 2026-11-12 |
-| 5 | Magic Window + Cardboard VR | ⬜ Not started | — |
+| 5 | Magic Window + Cardboard VR | ✅ Done | 2026-11-13 |
 | 6 | Demo polish | ⬜ Not started | — |
 | 7 | QA pass + DEMO.md | ⬜ Not started | — |
 
@@ -184,17 +184,21 @@ Tested on a computer with Chrome's fake camera playing a video of each card lyin
 
 **Must be tested on the phones:** tracking from 20–60 cm and at an angle, jitter vs. lag (the filter settings), smoothness with the camera running, the camera permission prompt, and that the camera light goes off after Exit (iPhone: green dot).
 
-## Phase 5 — Magic Window + Cardboard VR  ⬜
-- [ ] Gyro controls: iOS "Enable motion" button, smoothing, Recenter button, touch-drag still works
-- [ ] Magic Window for anatomy, solar system (stand at a fixed point and look around), Day/Night, Eclipses, Stars & Beyond
-- [ ] Cardboard: side-by-side stereo + gyro
-- [ ] Gaze reticle with a 1.5 s fill ring to select
-- [ ] Floating 3D menu for basic actions (no touch inside a viewer)
-- [ ] Rotate-to-landscape prompt, fullscreen + wake lock, "Tap anywhere to exit VR" hint
-- [ ] Physiology animations work in both modes
-- [ ] Cardboard ≥ 45 fps (lower the quality tier automatically in stereo)
-- [ ] Headset "Enter VR" button back, shown only when `immersive-vr` is really supported (Quest/Pico browser)
-- [ ] `npm run lint` + `npm run build` clean, screenshots in `screenshots/phase5/`, redeploy, PHASES.md updated, commit
+## Phase 5 — Magic Window + Cardboard VR  ✅
+- [x] Gyro controls: our own controller (`src/xr/vr/`): the phone's motion sensor turns the 3D camera, corrected for the screen's rotation and smoothed (a little in Magic Window, very little in the viewer, where lag makes people sick). **Recenter** button (top bar in Magic Window; 3D menu in VR). Touch still works: drag sideways to turn around the model (or turn your head on the sky / solar system screens), pinch to come closer. iPhone: an **Allow motion** card (changed: asked only where it is needed, because Chrome now has the same question but answers it itself). No motion data (a computer, sensor off): "drag to look around", up and down too
+- [x] Magic Window on every 3D screen (11 views): the anatomy and physiology screens stand you in front of the model (framed as in 3D, with a wider 40° view so it stays in sight while you turn); Solar System: you float above the planets between Jupiter and Saturn and look around; Day/Night, Eclipses, Stars & Beyond (constellations from the centre of the sky; star life and black hole in front of you). The screen's own controls and info cards keep working; tapping a part opens its card; the Moon can still be dragged (the view does not turn then)
+- [x] Cardboard: side-by-side stereo (three's `StereoEffect`) + the same motion controls; 80° per eye (close to a viewer's lenses: narrower makes the world swim), parallel eyes, eye distance scaled so the model looks about 1.2 m away; the page's own controls are hidden; a centre line helps to line the phone up
+- [x] Gaze cursor: a dot on whatever you look at (at its depth, so both eyes agree); on something selectable a ring fills in 1.5 s, then it is selected with the screen's own tap handlers (same rules as a tap). Changed: a steady look at one spot counts (so on a big model like the body you can select one part, then another); nothing is selected in the first 2 s while the phone goes into the viewer; planets light up while you look at them
+- [x] Floating 3D menu below eye level (look down): **Recenter** and **Exit VR**; it follows your turns and stays put while you look at it. The info card of what you selected floats below what you looked at (title, subtitle, short text, **Close**) and hides what is behind it from the gaze
+- [x] **Turn your phone sideways** prompt; Start VR goes full screen and locks landscape (Android; iPhone has neither); the screen stays awake (already on in every 3D screen); "Tap anywhere to exit VR" hint, and a tap anywhere leaves VR (and full screen)
+- [x] Physiology animations keep running in both modes (checked: the lungs breathe in VR, the heart beats)
+- [x] Cardboard frame rate: one quality tier lower while the stereo view is on (fewer stars and asteroids, lower resolution), then the usual automatic adaptation. `?fps` in the address shows the frame rate on the phone. **The 45 fps target must be checked on the phones**
+- [x] Headset "Enter VR" is back: the mode list shows **VR headset** only when `immersive-vr` is really supported on a headset (Quest, Pico…) or a computer with a VR headset; phones are left out on purpose (some report it, Cardboard works better there). It runs a WebXR session (loaded only then): the screen's viewpoint is put at your eyes, controllers or hands point at parts and select them, with the same 3D menu and card. Tested in the Quest 3 emulator only
+- [x] `npm run lint` + `npm run build` clean (0 errors, 0 warnings); production build: all 11 views in both modes open with 0 console errors and 0 requests to other sites; screenshots in `screenshots/phase5/`; redeploy, PHASES.md updated, commit
+
+Tested on a computer with headless Chrome and a simulated motion sensor (phone sizes, portrait and landscape): turning, looking up, Recenter, drag and pinch, taps, the Moon drag, the iPhone permission flow, Start VR, the sideways prompt, gaze selection on the Heart, Lungs, Brain, Atlas and Sun, Close and Exit VR by gaze, tap to exit, and AR Place / AR Marker again (unchanged). Fixed on the way: 3D text waits for its font, and outside a loading boundary that made the whole 3D view restart (the Atlas lost its graphics when VR started; also on a real GPU); after Cardboard the 3D view was squeezed into the right half (the stereo pass leaves the drawing area on the right eye); choosing Cardboard a second time skipped the Start card; long card titles overlapped the subtitle.
+
+**Must be tested on the phones:** lag or drift of the motion sensor, Recenter, a real cardboard viewer (lining up, text size, comfort of the 1.5 s look), 45 fps in VR (`?fps`), the iPhone's motion question, and landscape on the iPhone (no full screen there).
 
 ## Phase 6 — Demo polish  ⬜
 - [ ] Guided Tour (~2 min): home → anatomy (toggle systems, explode, tap heart) → beating heart → solar system (Earth, Saturn) → black hole; captions + optional voice; pause / skip
@@ -225,27 +229,30 @@ Tested on a computer with Chrome's fake camera playing a video of each card lyin
 - [ ] Final deploy + screenshots in `screenshots/phase7/`
 
 ## Notes / blockers
-- **Waiting on you:** print the cards and test AR Marker on both phones (steps below), then your OK to start Phase 5 (Magic Window + Cardboard VR). Phase 3 (AR Place) still needs its phone test too.
+- **Waiting on you:** test Magic Window and Cardboard VR on both phones (steps below), then your OK to start Phase 6 (Demo polish). Phases 3 (AR Place) and 4 (AR Marker) still need their phone tests too (steps in their sections).
 - **AR on a computer (dev only):** `npm run dev`, then open `https://localhost:5173/?caps=ar#/anatomy/atlas?mode=ar-place`: an emulated headset in a synthetic room stands in for the phone. `?caps=ios,quicklook` shows the iPhone path. Use `localhost`, not the IP address (the emulator only runs there). AR Marker works with a webcam pointed at a card on screen or on paper.
+- **Magic Window / VR on a computer (dev):** `https://localhost:5173/?caps=gyro#/space/solar?mode=magic` (no motion sensor: drag to look around) or `…?mode=cardboard`. `?caps=vr` turns the VR entry into **VR headset** with an emulated Quest 3 (dev, `localhost` only). `?fps` shows the frame rate (also on the live site).
 - **AR cards:** `npm run markers` (with `npm run dev` running) renders the four cards from the app and compiles their tracking data into `public/markers/`.
 - **GitHub + deploy:** your repo is https://github.com/ASIFALI0001/ARVR (branch `main`). Every push to `main` deploys to https://eduxr-delta.vercel.app automatically. Your teammate's repo stays as remote `upstream` (fetch-only).
 - **Anatomy models:** all 12 zips are in `EDVR\raw-models\` (6 glTF + 6 original OBJ; git-ignored). The original Google Drive link is dead; the Sketchfab pages are in [docs/AUDIT.md](docs/AUDIT.md). The built phone models (2.7 MB) are in `public/models/anatomy/` and are committed. The three close-up zips you downloaded (heart, neuron, air sacs) are in `raw-models\` too; their built models (2.5 MB) are in `public/models/extra/`, committed.
-- **Bundle (Phase 4 build, gzip):** home screen ≈ 78 KB in total (HTML + CSS + app shell + React). Opening the first 3D screen adds three.js + R3F + the shared scene kit ≈ 344 KB once, then 3–11 KB per screen. AR Place loads 22 KB more when it is opened (10 KB more for the iPhone export); AR Marker loads MindAR (364 KB) and the card's tracking data (0.45–0.6 MB). Models load on demand: 0.2–0.8 MB per body system (shared by the Atlas and the physiology screens) plus 0.4–1.3 MB per close-up.
+- **Bundle (Phase 5 build, gzip):** home screen ≈ 78 KB in total (HTML + CSS + app shell + React). Opening the first 3D screen adds three.js + R3F + the shared scene kit ≈ 349 KB once (Magic Window and Cardboard are 5 KB of it), then 3–12 KB per screen. Headset VR loads 22 KB more when it is opened. AR Place loads 22 KB more when it is opened (10 KB more for the iPhone export); AR Marker loads MindAR (364 KB) and the card's tracking data (0.45–0.6 MB). Models load on demand: 0.2–0.8 MB per body system (shared by the Atlas and the physiology screens) plus 0.4–1.3 MB per close-up.
 - **Defaults in use** (you didn't object): name "EduXR — Anatomy & Space"; near-black neutral UI with a coral accent (anatomy) and a soft blue accent (space); AR cards are our own renders (changed in Phase 4: the old marker pictures were stock images).
 - **Phone checks done in emulation only:** layouts, taps and errors were checked on iPhone 16 / iQOO Neo 10 screen sizes in Chrome, and AR in the WebXR emulator. Real AR (camera, surfaces, anchors, smoothness) and Apple's AR viewer need your test below.
 
 ## How to test the last finished phase on my phone
-Phase 4 is live at **https://eduxr-delta.vercel.app**.
+Phase 5 is live at **https://eduxr-delta.vercel.app** (reload once if the app was open, so it picks up the new version).
 
-**Get the cards:** on a computer open **https://eduxr-delta.vercel.app/markers/index.html** and print it (A4, actual size; one card per page). No printer? Show a card full screen on a laptop or tablet instead.
+**Magic Window (both phones: iQOO Neo 10 in Chrome, iPhone 16 in Safari):**
+1. Open **Solar System**, tap the **eye** button at the top → **Motion (Magic Window)**. iPhone: tap **Allow motion**, then **Allow**.
+2. Hold the phone up and turn around slowly (stand up and turn your whole body): the planets are around you, the Sun in front; look up and down. Drag sideways to turn without moving.
+3. Tap the **Recenter** button (the round target, top right): the Sun is in front again. Tap a planet: its card opens.
+4. Open **Heart** → eye → **Motion**: the heart is in front of you. Drag sideways to go around it, pinch to come closer, tap a part.
 
-**On both phones (iQOO Neo 10 in Chrome, iPhone 16 in Safari):**
-1. Open **Heart**, tap the **eye** button at the top → **AR — Marker** → **Start camera**, and allow the camera.
-2. Lay the heart card flat in good light and point the phone at it from about 30 cm. The beating heart should stand on the card within a second or two. Walk around it a little and tilt the phone.
-3. Tap a part of the heart → its card opens. Switch **On the card / Big** at the top. Change the heart rate.
-4. Cover the card with your hand: the heart stays a moment, then shrinks away; uncover it and it pops back.
-5. Exit (✕): you are back in 3D and the camera is off (on the iPhone the green dot disappears).
-6. Try the **brain card** on Brain, the **body card** on the Anatomy Atlas (and Lungs / Digestion), and the **Solar System card** on the Solar System.
-7. With the camera running, switch to another app and back: it says the camera stopped, with **Start camera** to go on.
+**Cardboard VR (with a cardboard viewer, or just hold the phone close):**
+1. Open **Heart** → eye → **VR (Cardboard)** → **Start VR** (iPhone: Allow motion). Android goes full screen and sideways; on the iPhone turn the phone sideways.
+2. Put the phone in the viewer. Look at a part and hold still: a ring fills and its card opens below. Look at **Close** on the card to close it.
+3. Look down: **Recenter** and **Exit VR**. Look at **Exit VR**, or take the phone out and tap the screen.
+4. Also try the **Solar System**, the **Anatomy Atlas** (look at a bone) and **Stars & Beyond** in VR.
+5. Frame rate: open **https://eduxr-delta.vercel.app/?fps#/anatomy/atlas?mode=cardboard** → Start VR. The number at the bottom should stay at **45 or more**.
 
-Tell me if a model shakes or lags behind the card, how close / far tracking works, and anything that feels slow. (If you have not tested Phase 3 yet, its checklist is in the Phase 3 section above.)
+Tell me: does the view lag or drift, is it comfortable in the viewer (lined up, text readable), is the 1.5 s look too slow or too fast, and the fps numbers.
