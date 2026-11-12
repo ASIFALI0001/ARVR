@@ -26,6 +26,7 @@ npm run thumbs         # re-render the menu pictures from the app itself (dev se
 - **Easiest:** open the live link (or scan the QR code shown on the home screen on a laptop).
 - **Local:** `npm run dev`, connect the phone to the same Wi-Fi, open `https://<laptop-IP>:5173` and accept the certificate warning. Camera, motion sensors and WebXR need HTTPS. Offline mode (PWA) only works on the real deploy, not with this self-signed certificate.
 - Fake a weaker device for testing: `?caps=noar,nogyro,ios` and/or `?tier=low` (e.g. `https://localhost:5173/?tier=low#/space/solar`).
+- AR on a computer: `npm run dev`, then open `https://localhost:5173/?caps=ar#/anatomy/atlas?mode=ar-place`. An emulated headset in a synthetic room stands in for the phone (dev only, and only on `localhost`). `?caps=ios,quicklook` shows the iPhone path (the USDZ file downloads instead of opening).
 
 ## Deploy
 
@@ -45,6 +46,7 @@ src/
   router/                tiny hash router (Back button + bookmarks)
   ui/                    design system: tokens.css, buttons, chips, bottom sheet, sliders, toasts, layout
   xr/                    XRViewer (one viewer for every view mode), device capabilities, view modes
+    ar/                  AR "Place in Room": placement, reticle, gestures, WebXR session, AR Quick Look export
   three/                 shared 3D helpers: quality tiers, textures, labels (self-hosted font), dispose
   hooks/                 wake lock, full screen, page visibility, media queries
   pages/                 Home (+ desktop QR code)
@@ -94,6 +96,15 @@ Four screens that bring the real Z-Anatomy organs to life, plus three detailed c
 - **Digestion:** a five-step story from mouth to large intestine; the camera follows the food, the oesophagus squeezes in waves and the stomach churns.
 
 The old shape-built *Human Body Explorer* is gone: its Whole Body and Organ Systems views are covered by the Anatomy Atlas, Cross-section became the Atlas' *Slice* tool, and old `#/anatomy/body` links open the matching new screen.
+
+## AR: Place in Room
+
+Every anatomy screen and the Solar System can be placed in the room: tap the **eye** button at the top → **AR — Place in Room**.
+- **Android** (Chrome with *Google Play Services for AR*): WebXR AR. Move the phone until a ring appears on the floor or a table, tap to place, then drag to move, pinch to resize (0.1×–3×) and twist to turn. **Place again** and **Exit AR** stay at the top, with the screen's sizes between them (Atlas: life size / tabletop; organs: real size / big; Solar System: tabletop / walk inside). The model is kept on a WebXR anchor; the screen's own controls and info cards keep working over the camera image.
+- **iPhone / iPad** (no WebXR AR): **View in your room** exports what the screen shows to a USDZ file on the phone and opens Apple's AR Quick Look (the model does not move there).
+- If AR cannot start (camera blocked, AR services missing) or the phone stops it (switching apps), the screen says why and offers to start again or go back to 3D.
+
+The XR library loads only when AR is opened. Code: `src/xr/ar/` (`ArStage` places the scene, `ArXr` runs hit tests and anchors, `useArController` handles the session, gestures and the iPhone export).
 
 ## Anatomy models: how they are made
 

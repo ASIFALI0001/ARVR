@@ -1,7 +1,7 @@
 # Project Progress — EduXR (Anatomy + Solar System)
 
-Overall: 3 / 8 phases done (38%)
-[████████░░░░░░░░░░░░] 38%
+Overall: 4 / 8 phases done (50%)
+[██████████░░░░░░░░░░] 50%
 
 | Phase | Name | Status | Completed on |
 |---|---|---|---|
@@ -9,7 +9,7 @@ Overall: 3 / 8 phases done (38%)
 | 1 | Mobile foundation | ✅ Done | 2026-11-11 |
 | 2 | Anatomy module | ✅ Done | 2026-11-12 |
 | 2b | Real physiology + UI redesign (extra, from your feedback) | ✅ Done | 2026-11-12 |
-| 3 | AR — Place in Room | ⬜ Not started | — |
+| 3 | AR — Place in Room | ✅ Done | 2026-11-12 |
 | 4 | AR — Marker | ⬜ Not started | — |
 | 5 | Magic Window + Cardboard VR | ⬜ Not started | — |
 | 6 | Demo polish | ⬜ Not started | — |
@@ -140,20 +140,33 @@ Behaviour changes
 - The Human Body Explorer is gone (see above). The Phase 2 fallback (a primitive body when models are missing) is gone too: the screen now says the model couldn't load and offers Try again.
 - Atlas muscles are a deeper red; the Atlas info cards' animation links open the new screens.
 
-## Phase 3 — AR Place in Room  ⬜
-- [ ] XR store set up: hit-test, DOM overlay, anchors if available, `offerSession` off
-- [ ] Shown only when `immersive-ar` is supported; on iPhone, hidden with a pointer to AR Marker / AR Quick Look
-- [ ] Reticle (soft ring + pulse) and "Move your phone slowly to find a surface" hint
-- [ ] Tap to place, scale-up drop animation, contact shadow
-- [ ] Gestures: drag = move on the surface, pinch = scale (0.1×–3×), twist = rotate
-- [ ] "Re-place" and "Exit AR" always visible
-- [ ] Anatomy: Life size (~1.7 m standing on the floor) / Tabletop (~30 cm)
-- [ ] Solar System: ~1 m tabletop model floating above the surface, orbits keep running, tap a planet for its info card, "Walk inside" (Sun in the middle of the room), no starfield, true scale disabled
-- [ ] Physiology animations can also be placed
-- [ ] Failure paths: camera denied, ARCore missing, session ended by the OS, page backgrounded → friendly message + back to 3D
-- [ ] Desktop smoke test with the WebXR emulator; list of what must be tested on the iQOO Neo 10
-- [ ] iPhone 16: "View in your room" button using AR Quick Look with pre-exported `.usdz` files (anatomy model + solar system)
-- [ ] `npm run lint` + `npm run build` clean, screenshots in `screenshots/phase3/`, redeploy, PHASES.md updated, commit
+## Phase 3 — AR Place in Room  ✅
+- [x] XR store set up: hit-test, DOM overlay, anchors if available, `offerSession` off. Changed: one store for the whole app, loaded only when AR is opened (the XR library is a separate 22 KB gzip download, not part of every 3D screen). The DOM overlay is the app root, so each screen's own controls and info cards work in AR. Taps on 3D parts use the page's own touch events with the AR camera (the XR "screen pointer" is off, so nothing fires twice)
+- [x] Shown only when `immersive-ar` is supported. Changed: on iPhone the same "AR — Place in Room" mode opens Apple's AR Quick Look (below) instead of being hidden. Screens without AR yet (Day & Night, Eclipses, Stars) say "Not on this screen yet"
+- [x] Reticle (soft ring + pulse) and the hint "Move your phone slowly to find the floor or a table", then "Tap to place". Only horizontal surfaces count
+- [x] Tap to place, drop-in animation (falls 12 cm and settles), soft contact shadow. The model turns to face you (the brain turns its labelled left side to you)
+- [x] Gestures: drag = move on the surface, pinch = scale (0.1×–3×), twist = rotate
+- [x] "Place again" and "Exit AR" always visible (top bar in AR, with the size choice between them)
+- [x] Anatomy Atlas: **Life size** (feet on the floor; with only organs shown they float at their real height) / **Tabletop** (30 cm)
+- [x] Solar System: **Tabletop** (1 m across, floating 30 cm above the surface), orbits keep running, tap a planet for its card, **Walk inside** (Sun at 1.2 m in the middle of the room, ~5 m across), no starfield, true scale off in AR. Planet names are bigger and orbit lines stronger in AR
+- [x] Physiology screens can be placed too: Heart (outside / cut open), Lungs (and air sacs), Brain (and neuron), Digestion. Organs: **Real size** (the models are in metres) / **Big**; close-ups: **Table** / **Big**. Their own controls (heart rate, breathing rate, views, labels, steps) work in AR
+- [x] Failure paths: camera blocked (says how to allow it), AR not available ("Google Play Services for AR"), session ended by the phone or by switching apps ("AR stopped… start it again"), each with **Start AR** / **Back to 3D**. Leaving the screen ends AR
+- [x] Desktop smoke test with the WebXR emulator (dev only, `?caps=ar` on localhost): on all 6 AR screens a surface was found and the model was placed, tapped (its card opened: Rib cage, Aorta, Diaphragm, Motor cortex, Oesophagus, Sun), moved, pinched, resized, placed again and exited; both failure paths shown. Real-phone checklist below
+- [x] iPhone 16: "View in your room" with AR Quick Look. Changed: instead of pre-exported `.usdz` files, the phone exports what the screen shows (made on the phone; vertex colours become plain materials; labels and glows left out), so it works on every AR screen and always matches the view. Checked on desktop: Atlas skeleton 8.7 MB, Heart 1.4 MB, cut-open heart 7.6 MB, Solar System 13.7 MB, all valid USDZ
+- [x] `npm run lint` + `npm run build` clean (0 errors, 0 warnings), production build: every screen 0 console errors, 0 requests to other sites; screenshots in `screenshots/phase3/`, redeploy, PHASES.md updated, commit
+
+Fixed on the way: taps on 3D parts would have crashed in AR (`isTap` read a value XR events don't have); labels grew with the model when it was scaled; the AR camera's inverse projection is refreshed each frame (three.js only updates the projection in single-view AR, and taps need the inverse).
+
+**Must be tested on the iQOO Neo 10** (the emulator cannot show these):
+1. Chrome asks for the camera on the first **Start AR**; after allowing it the camera image fills the screen with the AR bar on top
+2. The reticle appears on the floor or a table within a few seconds of slow movement; a tap places the model, and it stays put while you walk around it (anchor)
+3. Drag, pinch, twist, **Place again**, the size switch
+4. Taps on 3D parts open their cards; the screen's own controls work; labels are readable
+5. **Exit AR** returns to 3D; switching apps during AR shows "AR stopped"
+6. Smoothness with the life-size skeleton plus organs, and the Solar System "Walk inside"
+7. Colours and lighting look natural in a normal room
+
+**iPhone 16:** in the view-mode menu "AR — Place in Room" says "Works here"; **View in your room** opens Apple's AR viewer with the model (Atlas skeleton, cut-open heart, Solar System).
 
 ## Phase 4 — AR Marker  ⬜
 - [ ] Vendor MindAR's browser build (MIT); drive its `Controller` with our own three.js/R3F code (its three wrapper does not work with three 0.182)
@@ -208,20 +221,26 @@ Behaviour changes
 - [ ] Final deploy + screenshots in `screenshots/phase7/`
 
 ## Notes / blockers
-- **Waiting on you:** test the new physiology screens and UI on both phones (steps below), then your OK to start Phase 3 (AR Place in Room).
+- **Waiting on you:** test AR on both phones (steps below), then your OK to start Phase 4 (AR Marker).
+- **AR on a computer (dev only):** `npm run dev`, then open `https://localhost:5173/?caps=ar#/anatomy/atlas?mode=ar-place`: an emulated headset in a synthetic room stands in for the phone. `?caps=ios,quicklook` shows the iPhone path. Use `localhost`, not the IP address (the emulator only runs there).
 - **GitHub + deploy:** your repo is https://github.com/ASIFALI0001/ARVR (branch `main`). Every push to `main` deploys to https://eduxr-delta.vercel.app automatically. Your teammate's repo stays as remote `upstream` (fetch-only).
 - **Anatomy models:** all 12 zips are in `EDVR\raw-models\` (6 glTF + 6 original OBJ; git-ignored). The original Google Drive link is dead; the Sketchfab pages are in [docs/AUDIT.md](docs/AUDIT.md). The built phone models (2.7 MB) are in `public/models/anatomy/` and are committed. The three close-up zips you downloaded (heart, neuron, air sacs) are in `raw-models\` too; their built models (2.5 MB) are in `public/models/extra/`, committed.
-- **Bundle (Phase 2b build, gzip):** home screen ≈ 80 KB in total (HTML + CSS + app shell + React). Opening the first 3D screen adds three.js + R3F + the shared scene kit ≈ 340 KB once, then 3–11 KB per screen. Models load on demand: 0.2–0.8 MB per body system (shared by the Atlas and the physiology screens) plus 0.4–1.3 MB per close-up.
+- **Bundle (Phase 3 build, gzip):** home screen ≈ 78 KB in total (HTML + CSS + app shell + React). Opening the first 3D screen adds three.js + R3F + the shared scene kit ≈ 344 KB once, then 3–11 KB per screen. AR loads 22 KB more when it is opened (10 KB more for the iPhone export). Models load on demand: 0.2–0.8 MB per body system (shared by the Atlas and the physiology screens) plus 0.4–1.3 MB per close-up.
 - **Defaults in use** (you didn't object): name "EduXR — Anatomy & Space"; near-black neutral UI with a coral accent (anatomy) and a soft blue accent (space); keep `brain.jpg`, put the heart on a sharper marker card, replace the iStock body image with a render of our own Z-Anatomy model.
-- **Phone checks done in emulation only:** layouts, taps and errors were checked on iPhone 16 / iQOO Neo 10 screen sizes in Chrome. Real-phone feel (smoothness, gyro, Safari quirks) needs your test below.
+- **Phone checks done in emulation only:** layouts, taps and errors were checked on iPhone 16 / iQOO Neo 10 screen sizes in Chrome, and AR in the WebXR emulator. Real AR (camera, surfaces, anchors, smoothness) and Apple's AR viewer need your test below.
 
 ## How to test the last finished phase on my phone
-Phase 2b is live at **https://eduxr-delta.vercel.app**. Open it on the iQOO Neo 10 (Chrome) and the iPhone 16 (Safari). Use Wi-Fi the first time (each screen downloads its models once).
-1. **Home:** new look. Tap **Human Anatomy**: the page slides in; the back arrow slides it back.
-2. **Heart:** the heart beats with a live ECG at the top. Switch **Calm / Normal / Running** and watch the beat and the trace speed up. Tap a vessel → card (model credit at the bottom). Tap **Cut open** → the sliced heart pumps; tap a valve label.
-3. **Lungs:** they breathe with the curve at the top; try **Running**. Tap **Air sacs**: blue dots (oxygen) flow in as the curve rises, orange dots (CO₂) flow out as it falls. Tap a sac or a label.
-4. **Brain:** tap a lobe → it glows and a card opens. Tap the **split** button → the halves move apart and the camera turns to show the gap. Try **Inside**, then **Neuron**: watch the signal run from the top (dendrites) down to the terminals, jumping between the cream myelin sheaths.
-5. **Digestion:** tap **▶** (or **›**) to follow the food from the mouth to the large intestine.
-6. **Anatomy Atlas:** tap the **slice** button (third icon) → **Top / Front / Side** + drag the cut position.
-7. **Space:** open the Solar System, Day & Night and Eclipses: the controls now sit in one dock at the bottom.
-8. Tell me anything that stutters (especially **Air sacs** and **Cut open** on the iPhone), looks off, or feels slow.
+Phase 3 is live at **https://eduxr-delta.vercel.app**. Use a bright room with a floor or table that is not plain white or shiny.
+
+**iQOO Neo 10 (Chrome):**
+1. Open **Anatomy Atlas**, tap the **eye** button at the top (it says *3D*) → **AR — Place in Room** → **Start AR**. Allow the camera when Chrome asks (the first time it may also ask to install or update *Google Play Services for AR*).
+2. Point the phone at the floor and move it slowly until a white ring appears, then tap: the skeleton drops onto the floor at life size. Walk around it; it should stay in place.
+3. Drag to move it, pinch to resize, twist two fingers to turn it. Switch **Life size / Tabletop** at the top. Tap the ribs → their card opens. **Place again** (↻) puts it somewhere else.
+4. Exit (✕). Try the same on **Heart** (switch **Cut open** while in AR, change the heart rate), **Lungs** (**Air sacs**), **Brain** (**Neuron**) and **Digestion**.
+5. **Solar System** → AR → place it on a table (**Tabletop**), tap a planet, then try **Walk inside** and walk among the planets.
+6. While in AR, switch to another app and back: the screen should say *AR stopped* with **Start AR** to go back in.
+
+**iPhone 16 (Safari):**
+7. On the Atlas, Heart, Lungs, Brain, Digestion or Solar System, tap the **eye** button → **AR — Place in Room** → **View in your room**. Apple's AR viewer opens with the model (it does not move there; pinch to resize it). Try the cut-open heart and the Solar System.
+
+Tell me what feels slow or shaky, any model that looks too dark or too bright, and anything confusing.
