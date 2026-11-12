@@ -1,4 +1,4 @@
-// The WebXR store for AR "Place in Room". Loaded only when AR is opened, so the
+// The WebXR stores for AR "Place in Room" and headset VR. Loaded only when one is opened, so the
 // XR library is not part of every 3D screen.
 import { createXRStore, type XRStore } from '@react-three/xr';
 
@@ -32,4 +32,24 @@ export function getArStore(): XRStore {
     screenInput: false,
   });
   return sharedStore;
+}
+
+let vrStore: XRStore | null = null;
+
+/** The XR store for a VR headset (Quest, Pico…): its controllers or hands point at things and select them. */
+export function getVrStore(): XRStore {
+  vrStore ??= createXRStore({
+    offerSession: false,
+    enterGrantedSession: false,
+    // Desktop testing: an emulated headset (dev, localhost only).
+    emulate: import.meta.env.DEV ? 'metaQuest3' : false,
+    hitTest: false,
+    anchors: false,
+    planeDetection: false,
+    meshDetection: false,
+    bodyTracking: false,
+    layers: false,
+    depthSensing: false,
+  });
+  return vrStore;
 }

@@ -1,9 +1,10 @@
 // Thumb-friendly bottom sheet with three heights: peek (title only), half and
 // full. Tap the header to toggle peek/half; drag it up or down to change size.
-import { useId, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { IconClose } from './icons';
 import { IconButton } from './controls';
 import { clearViewInset, setViewInset } from './viewInsets';
+import { hideVrCard, showVrCard } from '../xr/vr/vrCard';
 
 export type SheetSnap = 'peek' | 'half' | 'full';
 const ORDER: SheetSnap[] = ['peek', 'half', 'full'];
@@ -24,15 +25,31 @@ export interface BottomSheetProps {
   modal?: boolean;
   className?: string;
   label?: string;
+  /** In Cardboard and VR, where the page is hidden, the sheet shows as a floating card with its title, subtitle and this text. */
+  vr?: string;
 }
 
 /** Remount (change `key`) to reset the snap when the content changes. */
-export function BottomSheet({ title, subtitle, children, footer, onClose, initialSnap = 'half', headerAction, modal, className, label }: BottomSheetProps) {
+export function BottomSheet({ title, subtitle, children, footer, onClose, initialSnap = 'half', headerAction, modal, className, label, vr }: BottomSheetProps) {
   const [snap, setSnap] = useState<SheetSnap>(initialSnap);
   const [dragY, setDragY] = useState(0);
   const drag = useRef<{ y: number; id: number } | null>(null);
   const sectionRef = useRef<HTMLElement>(null);
   const insetId = useId();
+
+  // The VR card (see `vr`); its Close button closes this sheet.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+  const vrTitle = typeof title === 'string' ? title : (label ?? '');
+  const vrSubtitle = typeof subtitle === 'string' ? subtitle : undefined;
+  const closable = onClose != null;
+  useEffect(() => {
+    if (vr == null) return;
+    showVrCard(insetId, { title: vrTitle, subtitle: vrSubtitle, text: vr, close: closable ? () => onCloseRef.current?.() : undefined });
+    return () => hideVrCard(insetId);
+  }, [insetId, vr, vrTitle, vrSubtitle, closable]);
 
   // Tell the 3D view how much screen this sheet covers (bottom, or right side
   // when it is docked there in landscape) so the model stays in view.

@@ -1,5 +1,5 @@
 // Layout pieces: full-screen loader, top bar, module shell, error boundary.
-import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
+import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
 import { clearViewInset, setViewInset } from './viewInsets';
 import { ModuleContext, type ArLook } from './moduleContext';
 import { goBack, navigate, setQuery, useRoute } from '../router/router';
@@ -10,7 +10,7 @@ import { parseViewMode, VIEW_MODES } from '../xr/viewModes';
 import { ViewModeList } from '../xr/ViewModeList';
 import { BottomSheet } from './BottomSheet';
 import { Button, IconButton } from './controls';
-import { IconBack, IconEye, IconMaximize, IconMinimize } from './icons';
+import { IconBack, IconEye, IconMaximize, IconMinimize, IconTarget } from './icons';
 
 export function FullScreenLoader({ label = 'Loading…' }: { label?: string }) {
   return (
@@ -80,7 +80,9 @@ export function ModuleShell({ title, subtitle, backTo, topic, actions, viewModes
   const [arSupported, setArSupported] = useState(false);
   const [markerSupported, setMarkerSupported] = useState(false);
   const [arLook, setArLook] = useState<ArLook>('none');
-  const moduleContext = useMemo(() => ({ setArSupported, setMarkerSupported, setArLook }), []);
+  const [recenter, setRecenterFn] = useState<(() => void) | null>(null);
+  const setRecenter = useCallback((fn: (() => void) | null) => setRecenterFn(() => fn), []);
+  const moduleContext = useMemo(() => ({ setArSupported, setMarkerSupported, setArLook, setRecenter }), [setRecenter]);
 
   // Report how much of the top is covered (top bar + floating top panels) so
   // the 3D view keeps the model in the free area. Re-measured after each render.
@@ -107,7 +109,15 @@ export function ModuleShell({ title, subtitle, backTo, topic, actions, viewModes
   });
   useEffect(() => () => clearViewInset('module-chrome'), []);
 
-  const classes = ['module', `topic-${topic}`, query.has('shot') && 'module--shot', arLook !== 'none' && 'is-ar', arLook === 'overlay' && 'is-ar-overlay', arLook === 'marker' && 'is-marker'];
+  const classes = [
+    'module',
+    `topic-${topic}`,
+    query.has('shot') && 'module--shot',
+    arLook !== 'none' && arLook !== 'vr' && 'is-ar',
+    arLook === 'overlay' && 'is-ar-overlay',
+    arLook === 'marker' && 'is-marker',
+    arLook === 'vr' && 'is-vr',
+  ];
   return (
     <ModuleContext.Provider value={moduleContext}>
       <div ref={rootRef} className={classes.filter(Boolean).join(' ')}>
@@ -119,6 +129,11 @@ export function ModuleShell({ title, subtitle, backTo, topic, actions, viewModes
           right={
             <>
               {actions}
+              {recenter && (
+                <IconButton label="Recenter" onClick={recenter}>
+                  <IconTarget />
+                </IconButton>
+              )}
               {viewModes && (
                 <button
                   type="button"

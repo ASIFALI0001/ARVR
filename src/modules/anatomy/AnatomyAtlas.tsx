@@ -5,6 +5,7 @@ import { use, useEffect, useMemo, useRef, useState } from 'react';
 import { navigate, useRoute } from '../../router/router';
 import { ModuleShell } from '../../ui/layout';
 import { XRViewer } from '../../xr/XRViewer';
+import { isPhoneCamera } from '../../xr/viewModes';
 import { BottomSheet } from '../../ui/BottomSheet';
 import { Button, Chip, IconButton, SegmentedControl, Slider } from '../../ui/controls';
 import { toast } from '../../ui/toastStore';
@@ -60,8 +61,8 @@ const SLICE_AXES: Array<{ value: SliceAxis; label: string }> = [
 export default function AnatomyAtlas() {
   const parts = use(getParts());
   const { query } = useRoute();
-  // In AR the phone is the camera: the buttons that move the 3D camera are hidden.
-  const arMode = query.get('mode') === 'ar-place' || query.get('mode') === 'ar-marker';
+  // In AR, Magic Window and VR the phone is the camera: the buttons that move the 3D camera are hidden.
+  const arMode = isPhoneCamera(query.get('mode'));
   const [initial] = useState(() => initialState(query));
   const [mode, setMode] = useState<Mode>(initial.mode);
   const [current, setCurrent] = useState<SystemId>(initial.current);
@@ -331,6 +332,7 @@ export default function AnatomyAtlas() {
           key={`${activeSelection.system}:${activeSelection.name}`}
           title={info.title}
           subtitle={info.subtitle}
+          vr={info.text}
           onClose={() => setSelection(null)}
           footer={
             arMode && !info.animation ? undefined : (

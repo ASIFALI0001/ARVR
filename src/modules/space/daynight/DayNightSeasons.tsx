@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { ModuleShell } from '../../../ui/layout';
 import { XRViewer } from '../../../xr/XRViewer';
 import { CameraPose } from '../../../three/CameraPose';
+import { OnlyIn3d, VrViewpoint } from '../../../xr/vr/VrViewpoint';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { BottomSheet } from '../../../ui/BottomSheet';
 import { Button, IconButton, Slider, Toggle } from '../../../ui/controls';
@@ -348,7 +349,11 @@ export default function DayNightSeasons() {
         <DayNightScene liveRef={liveRef} observerLatitude={observerLatitude} showCircles={showCircles} />
         <AutoPlay liveRef={liveRef} enabled={autoPlay} />
         <ambientLight intensity={0.12} />
-        <OrbitControls enablePan enableZoom enableRotate minDistance={4} maxDistance={40} target={[0, 0, 0]} makeDefault regress />
+        {/* Magic Window and VR: near the Earth's orbit, the Sun ahead. */}
+        <VrViewpoint position={[0, 2, 13]} />
+        <OnlyIn3d>
+          <OrbitControls enablePan enableZoom enableRotate minDistance={4} maxDistance={40} target={[0, 0, 0]} makeDefault regress />
+        </OnlyIn3d>
       </XRViewer>
 
       <div className="hud-top">

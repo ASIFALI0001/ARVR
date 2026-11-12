@@ -18,8 +18,24 @@ export const VIEW_MODES: readonly ViewModeInfo[] = [
   { id: 'cardboard', name: 'VR (Cardboard)', short: 'VR', description: 'Split screen for a cardboard viewer. Look at things to select them.' },
 ];
 
-/** Modes built so far. This list grows phase by phase (see PHASES.md). */
-export const IMPLEMENTED_MODES: readonly ViewMode[] = ['3d', 'ar-place', 'ar-marker'];
+/** Modes built so far (see PHASES.md). */
+export const IMPLEMENTED_MODES: readonly ViewMode[] = ['3d', 'magic', 'ar-place', 'ar-marker', 'cardboard'];
+
+/**
+ * A real VR headset (Quest, Pico… or a PC headset): VR opens there as WebXR. Phones are left
+ * out on purpose: some report `immersive-vr` too, but Cardboard mode works better on them.
+ */
+export function hasHeadsetVr(caps: DeviceCapabilities): boolean {
+  return caps.webxrVR && (caps.isHeadset || !caps.isMobile);
+}
+
+/**
+ * The phone (or headset) moves the camera in these modes, so the buttons that move the
+ * 3D camera (zoom, reset view, fly to) are hidden.
+ */
+export function isPhoneCamera(mode: string | null): boolean {
+  return mode === 'magic' || mode === 'ar-place' || mode === 'ar-marker' || mode === 'cardboard';
+}
 
 /** What the current screen offers (AR needs the screen's support, not just the phone's). */
 export interface ScreenModes {
@@ -39,8 +55,12 @@ export function modeAvailability(mode: ViewMode, caps: DeviceCapabilities, scree
   let reason: string | undefined;
   let checking = false;
   switch (mode) {
-    case 'magic':
     case 'cardboard':
+      if (hasHeadsetVr(caps)) break;
+      if (!caps.secure) reason = 'Needs a secure (https://) link.';
+      else if (!caps.gyro) reason = 'Needs a phone with a motion sensor.';
+      break;
+    case 'magic':
       if (!caps.secure) reason = 'Needs a secure (https://) link.';
       else if (!caps.gyro) reason = 'Needs a phone with a motion sensor.';
       break;

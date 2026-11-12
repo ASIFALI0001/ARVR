@@ -1,7 +1,8 @@
-// One 3D viewer for every module: the 3D mode, AR "Place in Room" (WebXR on Android,
-// AR Quick Look on iPhone) and AR Marker (camera + printed card). Later phases add
-// Magic Window and Cardboard here, so each module gets all view modes from the same code.
-import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+// One 3D viewer for every module, with all view modes: 3D, Magic Window (motion sensor),
+// AR "Place in Room" (WebXR on Android, AR Quick Look on iPhone), AR Marker (camera +
+// printed card) and VR (Cardboard on phones, WebXR on a headset). Each screen gets every
+// mode from the same code.
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Canvas, useFrame, useThree, type CanvasProps, type RootState } from '@react-three/fiber';
 import { AdaptiveDpr, PerformanceMonitor, useProgress } from '@react-three/drei';
 import type { Group, PerspectiveCamera } from 'three';
@@ -20,9 +21,16 @@ import { MarkerCamera } from './marker/MarkerCamera';
 import { MarkerLayer } from './marker/MarkerLayer';
 import type { MarkerId } from './marker/markers';
 import { useMarkerController } from './marker/useMarkerController';
+import { hasHeadsetVr } from './viewModes';
+import { useVrController } from './vr/useVrController';
+import type { VrKind } from './vr/vrCamera';
+import { VrContext, type VrContextValue } from './vr/vrContext';
+import { VrLayer } from './vr/VrLayer';
+import { VrRig } from './vr/VrRig';
 
-/** The WebXR part of AR, loaded only when AR is opened. */
+/** The WebXR parts of AR and headset VR, loaded only when they are opened. */
 const ArXr = lazy(() => import('./ar/ArXr'));
+const VrXr = lazy(() => import('./vr/VrXr'));
 
 export interface XRViewerProps {
   /** The scene (lights, models, controls). */
@@ -46,9 +54,11 @@ export function XRViewer({ children, camera, gl, onPointerMissed, background = '
   const visible = usePageVisible();
   const { query } = useRoute();
   const caps = useDeviceCapabilities();
-  const { setArSupported, setMarkerSupported, setArLook } = useModuleContext();
-  const wantsAr = ar != null && query.get('mode') === 'ar-place';
-  const wantsMarker = marker != null && query.get('mode') === 'ar-marker' && caps.camera;
+  const { setArSupported, setMarkerSupported, setArLook, setRecenter } = useModuleContext();
+  const mode = query.get('mode');
+  const wantsAr = ar != null && mode === 'ar-place';
+  const wantsMarker = marker != null && mode === 'ar-marker' && caps.camera;
+  const vrKind: VrKind | null = mode === 'magic' ? 'magic' : mode === 'cardboard' ? (hasHeadsetVr(caps) ? 'headset' : 'cardboard') : null;
   const arKind: ArKind | null = !wantsAr ? null : caps.webxrAR ? 'webxr' : caps.quickLook ? 'quicklook' : null;
   const getState = useRef<RootState['get'] | null>(null);
   const contentRef = useRef<Group>(null);
@@ -57,19 +67,33 @@ export function XRViewer({ children, camera, gl, onPointerMissed, background = '
   const videoRef = useRef<HTMLVideoElement>(null);
   const getVideo = useCallback(() => videoRef.current, []);
   const markers = useMarkerController(wantsMarker ? marker.card : null, getVideo, marker?.sizes, marker?.facing);
+  const getRoot = useCallback(() => getState.current?.() ?? null, []);
+  const vr = useVrController(vrKind, getRoot, caps.isIOS);
   const inAr = arc.active;
   const onCard = markers.active;
-  const arMode = inAr ? 'place' : onCard ? 'marker' : null;
+  const inHeadset = vr.kind === 'headset' && vr.session;
+  const arMode = inAr ? 'place' : onCard ? 'marker' : inHeadset ? 'vr' : null;
+  const vrCam = vr.cam;
+  const vrContext = useMemo<VrContextValue>(
+    () => ({ kind: vr.kind, setView: (view) => vrCam.setView(view), clearView: (view) => vrCam.clearView(view) }),
+    [vr.kind, vrCam],
+  );
 
   const hasAr = ar != null;
   const hasMarker = marker != null;
   useEffect(() => setArSupported(hasAr), [setArSupported, hasAr]);
   useEffect(() => setMarkerSupported(hasMarker), [setMarkerSupported, hasMarker]);
-  useEffect(() => setArLook(inAr ? (arc.overlay ? 'overlay' : 'ui') : onCard ? 'marker' : 'none'), [setArLook, inAr, onCard, arc.overlay]);
+  useEffect(() => setArLook(inAr ? (arc.overlay ? 'overlay' : 'ui') : onCard ? 'marker' : vr.stereo ? 'vr' : 'none'), [setArLook, inAr, onCard, arc.overlay, vr.stereo]);
   useEffect(() => () => setArLook('none'), [setArLook]);
+  // Magic Window: a Recenter button in the top bar.
+  const recenter = vr.kind === 'magic' ? vr.recenter : null;
+  useEffect(() => setRecenter(recenter), [setRecenter, recenter]);
+  useEffect(() => () => setRecenter(null), [setRecenter]);
   // In AR, taps reach the 3D parts only once the model is there (placed, or its card is seen).
   const sceneTaps = arMode === 'place' ? arc.placed : arMode === 'marker' ? markers.tracked : true;
   useEffect(() => getState.current?.().setEvents({ enabled: sceneTaps }), [sceneTaps]);
+  // QA: ?fps in the address shows the frame rate (Cardboard should stay at 45 or more).
+  const [showFps] = useState(() => new URLSearchParams(window.location.search).has('fps'));
   // Antialias can only be chosen when the WebGL context is created.
   const [antialias] = useState(quality.antialias);
   const [canvasKey, setCanvasKey] = useState(0);
@@ -112,7 +136,7 @@ export function XRViewer({ children, camera, gl, onPointerMissed, background = '
   const onIncline = useCallback(() => stepQuality(1), []);
 
   return (
-    <div className="xr-viewer" style={{ background }} {...arc.pointerHandlers}>
+    <div className="xr-viewer" style={{ background }} {...(vr.kind === 'magic' ? vr.pointerHandlers : arc.pointerHandlers)}>
       {/* AR Marker: the camera image, behind the see-through 3D canvas. */}
       {wantsMarker && <video ref={videoRef} className="marker-video" playsInline muted />}
       <Canvas
@@ -121,28 +145,38 @@ export function XRViewer({ children, camera, gl, onPointerMissed, background = '
         camera={camera}
         gl={{ antialias, powerPreference: 'high-performance', ...gl }}
         performance={{ min: 0.6 }}
-        frameloop={visible || inAr ? 'always' : 'never'}
+        frameloop={visible || inAr || inHeadset ? 'always' : 'never'}
         onPointerMissed={onPointerMissed}
         onCreated={onCreated}
       >
-        {/* Resolution and the camera's view offset belong to the 3D view; an AR session sets its own. */}
-        {!inAr && <PerformanceMonitor onDecline={onDecline} onIncline={onIncline} flipflops={4} onFallback={onDecline} />}
-        {!inAr && <AdaptiveDpr />}
-        {!arMode && <ViewOffsetRig />}
+        {/* Resolution and the camera's view offset belong to the phone's screen; an XR session sets its own. */}
+        {!inAr && !inHeadset && <PerformanceMonitor onDecline={onDecline} onIncline={onIncline} flipflops={4} onFallback={onDecline} />}
+        {!inAr && !inHeadset && <AdaptiveDpr />}
+        {!arMode && vr.kind !== 'cardboard' && <ViewOffsetRig />}
         {onCard && <MarkerCamera projection={markers.projection} />}
         <ShotCamera />
-        <ArStage mode={arMode} placement={arc.placement} marker={markers.pose} size={arMode === 'marker' ? markers.size : arc.size} contentRef={contentRef}>
-          <Suspense fallback={null}>{children}</Suspense>
-        </ArStage>
+        <VrContext.Provider value={vrContext}>
+          <ArStage mode={arMode} placement={arc.placement} marker={markers.pose} size={arMode === 'marker' ? markers.size : arc.size} contentRef={contentRef} vrMatrix={vrCam.headsetMatrix}>
+            <Suspense fallback={null}>{children}</Suspense>
+          </ArStage>
+        </VrContext.Provider>
+        {vr.kind && <VrRig kind={vr.kind} cam={vrCam} stereo={vr.stereo} session={vr.session} onExit={vr.exit} />}
         {arc.store && (
           <Suspense fallback={null}>
             <ArXr store={arc.store} onConnected={arc.onConnected} placement={arc.placement} placed={arc.placed} onSurface={arc.onSurface} onPlaced={arc.onPlaced} />
+          </Suspense>
+        )}
+        {vr.store && (
+          <Suspense fallback={null}>
+            <VrXr store={vr.store} onConnected={vr.onConnected} />
           </Suspense>
         )}
       </Canvas>
       <SceneProgress />
       {wantsAr && <ArLayer ar={arc} />}
       {wantsMarker && <MarkerLayer marker={markers} />}
+      {vr.kind && <VrLayer vr={vr} />}
+      {showFps && <FpsMeter />}
       {contextLost && (
         <div className="overlay" role="alert">
           <div className="overlay__card glass">
@@ -235,6 +269,28 @@ function ShotCamera() {
     return () => window.clearTimeout(id);
   }, [get]);
   return null;
+}
+
+/** Frames per second, measured once a second (QA, with ?fps). */
+function FpsMeter() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let frames = 0;
+    let last = performance.now();
+    let id = 0;
+    const tick = (now: number) => {
+      frames += 1;
+      if (now - last >= 1000) {
+        if (ref.current) ref.current.textContent = `${Math.round((frames * 1000) / (now - last))} fps`;
+        frames = 0;
+        last = now;
+      }
+      id = requestAnimationFrame(tick);
+    };
+    id = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(id);
+  }, []);
+  return <div ref={ref} className="fps-meter" aria-hidden="true" />;
 }
 
 /** Progress bar while textures and models download. */

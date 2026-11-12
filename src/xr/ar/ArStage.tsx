@@ -4,13 +4,14 @@
 //   while you look for a surface. Hit tests and anchors run in ArXr.tsx, loaded only in AR.
 // - "marker" (camera + printed card): stands the scene on the card, pops it in when the card
 //   is found, keeps it a moment when the card is lost, then shrinks it away.
+// - "vr" (headset): puts the screen's viewpoint at your eyes (see VrRig).
 import { useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { CanvasTexture, Vector3, type Group, type Mesh, type MeshBasicMaterial } from 'three';
+import { CanvasTexture, Vector3, type Group, type Matrix4, type Mesh, type MeshBasicMaterial } from 'three';
 import { HOLD_MS, OUT_MS, type MarkerPose } from '../marker/markerPose';
 import { ArContext, contentOffset, useAr, type ArContextValue, type ArPlacement, type ArSize } from './arTypes';
 
-export type ArMode = 'place' | 'marker';
+export type ArMode = 'place' | 'marker' | 'vr';
 
 const noRaycast = () => {};
 const DROP_MS = 520;
@@ -28,19 +29,23 @@ interface ArStageProps {
   size: ArSize;
   /** The scene's content group (also used to export it for AR Quick Look). */
   contentRef: RefObject<Group | null>;
+  /** Headset VR: world ← scene. */
+  vrMatrix?: Matrix4;
   children: ReactNode;
 }
 
-export function ArStage({ mode, placement, marker, size, contentRef, children }: ArStageProps) {
+export function ArStage({ mode, placement, marker, size, contentRef, vrMatrix, children }: ArStageProps) {
   const placeRef = useRef<Group>(null);
   const dropRef = useRef<Group>(null);
   const scaleRef = useRef(1);
   const atRest = useRef(false);
   const frameSize = useMemo(() => new Vector3(), []);
 
+  // A headset shows the screen's own scene (stars and all), so only the two AR modes count as AR.
+  const ar = mode === 'place' || mode === 'marker';
   const context = useMemo<ArContextValue>(
-    () => ({ active: mode != null, labelScale: mode ? (size.labelScale ?? 1) : 1, reportFrame: (box) => placement.setFrame(box) }),
-    [mode, size, placement],
+    () => ({ active: ar, labelScale: ar ? (size.labelScale ?? 1) : 1, reportFrame: (box) => placement.setFrame(box) }),
+    [ar, size, placement],
   );
 
   useFrame(({ camera }) => {
@@ -63,6 +68,17 @@ export function ArStage({ mode, placement, marker, size, contentRef, children }:
     }
     atRest.current = false;
     const now = performance.now();
+
+    if (mode === 'vr') {
+      place.visible = true;
+      if (vrMatrix) place.matrix.copy(vrMatrix);
+      place.matrixWorldNeedsUpdate = true;
+      drop.position.set(0, 0, 0);
+      drop.scale.setScalar(1);
+      content.position.set(0, 0, 0);
+      content.scale.setScalar(1);
+      return;
+    }
 
     if (mode === 'place') {
       // three updates the AR camera's projection but not its inverse, which taps need.
@@ -94,7 +110,7 @@ export function ArStage({ mode, placement, marker, size, contentRef, children }:
   return (
     <ArContext.Provider value={context}>
       <group ref={placeRef} matrixAutoUpdate={false}>
-        {mode && size.shadow !== false && <ShadowBlob placement={placement} scaleRef={scaleRef} />}
+        {ar && size.shadow !== false && <ShadowBlob placement={placement} scaleRef={scaleRef} />}
         <group ref={dropRef}>
           <group ref={contentRef}>{children}</group>
         </group>

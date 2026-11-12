@@ -12,6 +12,7 @@ import { BottomSheet } from '../../../ui/BottomSheet';
 import { Button, Chip, SegmentedControl, Slider } from '../../../ui/controls';
 import { IconPause, IconPlay } from '../../../ui/icons';
 import { CameraPose } from '../../../three/CameraPose';
+import { OnlyIn3d, VrViewpoint } from '../../../xr/vr/VrViewpoint';
 
 type SubView = 'constellations' | 'lifecycle' | 'blackhole';
 
@@ -57,21 +58,30 @@ export default function StarsBeyond() {
             <ambientLight intensity={0.3} />
             <ConstellationViewer selectedId={selectedConstellation} onSelect={setSelectedConstellation} />
             {/* Look around from the centre of the sky sphere */}
-            <OrbitControls enablePan={false} enableZoom={false} enableRotate minDistance={0.05} maxDistance={0.05} rotateSpeed={-0.3} target={[0, 0, 0]} makeDefault />
+            <VrViewpoint position={[0, 0, 0]} target={[0, 0, 1]} drag="look" />
+            <OnlyIn3d>
+              <OrbitControls enablePan={false} enableZoom={false} enableRotate minDistance={0.05} maxDistance={0.05} rotateSpeed={-0.3} target={[0, 0, 0]} makeDefault />
+            </OnlyIn3d>
           </>
         )}
         {subView === 'lifecycle' && (
           <>
             <ambientLight intensity={0.2} />
             <StarLifeCycle stageIndex={stageIndex} />
-            <OrbitControls enablePan enableZoom enableRotate minDistance={3} maxDistance={40} target={[0, 0, 0]} makeDefault regress />
+            <VrViewpoint position={[0, 1.5, 12]} />
+            <OnlyIn3d>
+              <OrbitControls enablePan enableZoom enableRotate minDistance={3} maxDistance={40} target={[0, 0, 0]} makeDefault regress />
+            </OnlyIn3d>
           </>
         )}
         {subView === 'blackhole' && (
           <>
             <ambientLight intensity={0.15} />
             <BlackHole />
-            <OrbitControls enablePan enableZoom enableRotate minDistance={4} maxDistance={50} target={[0, 0, 0]} makeDefault regress />
+            <VrViewpoint position={[0, 1.5, 12]} />
+            <OnlyIn3d>
+              <OrbitControls enablePan enableZoom enableRotate minDistance={4} maxDistance={50} target={[0, 0, 0]} makeDefault regress />
+            </OnlyIn3d>
           </>
         )}
       </XRViewer>
@@ -82,7 +92,7 @@ export default function StarsBeyond() {
 
       {subView === 'constellations' &&
         (selected ? (
-          <BottomSheet key={selected.id} title={selected.name} subtitle={`Best seen: ${selected.bestSeen}`} onClose={() => setSelectedConstellation(null)}>
+          <BottomSheet key={selected.id} title={selected.name} subtitle={`Best seen: ${selected.bestSeen}`} vr={selected.description} onClose={() => setSelectedConstellation(null)}>
             <p>{selected.description}</p>
             <p className="field__hint" style={{ marginTop: 8 }}>
               {selected.hemisphere === 'north' ? 'Northern sky' : selected.hemisphere === 'south' ? 'Southern sky' : 'Near the celestial equator'}

@@ -68,7 +68,9 @@ function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
-const getPreset = () => PRESETS[state.tier];
+/** Cardboard draws the scene twice per frame: one tier lower while it is on (not when forced by hand). */
+let stereo = false;
+const getPreset = () => PRESETS[stereo && !state.forced ? ORDER[Math.max(0, ORDER.indexOf(state.tier) - 1)] : state.tier];
 
 /** Current quality preset; re-renders when the tier changes. */
 export function useQuality(): QualityPreset {
@@ -95,6 +97,13 @@ export function initQualityFromGpu(gpuTier: number | null, isMobile: boolean, un
   }
   // Unknown new GPUs may climb to high if the FPS allows it.
   setState({ tier, ceiling: unknownGpu ? 'high' : tier, forced: false });
+}
+
+/** Side-by-side stereo (Cardboard) on or off. */
+export function setStereoQuality(on: boolean): void {
+  if (stereo === on) return;
+  stereo = on;
+  listeners.forEach((listener) => listener());
 }
 
 /** Step one tier down (-1) or up (+1); used by the performance monitor. */

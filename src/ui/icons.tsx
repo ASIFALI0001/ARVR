@@ -122,6 +122,14 @@ export const IconCardboard = (p: IconProps) => (
     <circle cx="16.5" cy="12" r="2" />
   </Svg>
 );
+/** A phone turned sideways, with a turning arrow. */
+export const IconRotate = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="2" y="11" width="16" height="10" rx="2" />
+    <path d="M10 4.5a8 8 0 0 1 10.5 5" />
+    <path d="M21 6.5v3.5h-3.5" />
+  </Svg>
+);
 export const IconEye = (p: IconProps) => (
   <Svg {...p}>
     <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z" />

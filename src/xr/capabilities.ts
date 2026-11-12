@@ -2,7 +2,8 @@
 // Quick checks run immediately; WebXR support and the GPU tier are async.
 //
 // QA: fake a device with ?caps=noar,novr,nogyro,nocamera,ios,android,lowgpu (weaker)
-// or ?caps=ar,quicklook (AR in the desktop emulator / the iPhone export path)
+// or ?caps=ar,quicklook,vr,gyro (AR / headset VR in the desktop emulator, the iPhone export
+// path, Magic Window and Cardboard on a computer: without a sensor, drags turn the view)
 import { useSyncExternalStore } from 'react';
 import { assetUrl } from '../three/assets';
 import { initQualityFromGpu } from '../three/quality';
@@ -88,7 +89,9 @@ function applyOverrides(caps: DeviceCapabilities): DeviceCapabilities {
     if (flag === 'ar') next.webxrAR = true; // desktop testing with the WebXR emulator (dev)
     if (flag === 'quicklook') next.quickLook = true;
     if (flag === 'novr') next.webxrVR = false;
+    if (flag === 'vr') next.webxrVR = true;
     if (flag === 'nogyro') next.gyro = false;
+    if (flag === 'gyro') next.gyro = true;
     if (flag === 'nocamera') next.camera = false;
     if (flag === 'lowgpu') next.gpuTier = 1;
     if (flag === 'ios') Object.assign(next, { isIOS: true, isAndroid: false, isMobile: true, webxrAR: false, gyroNeedsPermission: true });

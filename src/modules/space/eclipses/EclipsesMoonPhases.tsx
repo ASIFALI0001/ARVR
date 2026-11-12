@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { ModuleShell } from '../../../ui/layout';
 import { XRViewer } from '../../../xr/XRViewer';
 import { CameraPose } from '../../../three/CameraPose';
+import { OnlyIn3d, VrViewpoint } from '../../../xr/vr/VrViewpoint';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { BottomSheet } from '../../../ui/BottomSheet';
 import { Button, IconButton, Slider, Toggle } from '../../../ui/controls';
@@ -326,7 +327,11 @@ export default function EclipsesMoonPhases() {
         <CameraPose key={portrait ? 'portrait' : 'landscape'} position={portrait ? [-3, 10, 20] : [-2, 6, 12]} />
         <EclipsesScene angleRef={angleRef} showShadows={showShadows} onDragAngle={onDragAngle} />
         <AutoOrbit angleRef={angleRef} enabled={autoRotate} />
-        <OrbitControls enablePan enableZoom enableRotate minDistance={3} maxDistance={40} target={[0, 0, 0]} makeDefault regress />
+        {/* Magic Window and VR: the Earth and the Moon's orbit ahead, the Sun to your right. */}
+        <VrViewpoint position={[-2, 2, 10]} />
+        <OnlyIn3d>
+          <OrbitControls enablePan enableZoom enableRotate minDistance={3} maxDistance={40} target={[0, 0, 0]} makeDefault regress />
+        </OnlyIn3d>
       </XRViewer>
 
       <div className="hud-top">

@@ -1613,3 +1613,75 @@
   border-radius: 4px;
   object-fit: cover;
 }
+
+/* ---------- Magic Window + VR ---------- */
+/* Hints over the 3D view: touches go through to the scene. */
+.vr-ui {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-hud);
+  pointer-events: none;
+}
+/* Cardboard: the phone is in a viewer, so the page's own controls are hidden. */
+.module.is-vr .topbar,
+.module.is-vr .hud-top,
+.module.is-vr .hud-bottom,
+.module.is-vr .sheet,
+.module.is-vr .sheet-scrim,
+.module.is-vr .stage-loader,
+.module.is-vr .scene-progress {
+  display: none !important;
+}
+/* The line between the two eyes' views helps to line the phone up in the viewer. */
+.vr-divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-1px);
+  background: rgba(255, 255, 255, 0.22);
+  z-index: var(--z-hud);
+  pointer-events: none;
+}
+/* The whole screen is one button: tap anywhere to leave VR. */
+.vr-tap {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-hud);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.vr-hint-row {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  justify-content: center;
+  text-align: center;
+}
+.vr-exit-hint {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: calc(var(--safe-t) + 16px);
+  display: flex;
+  justify-content: center;
+}
+/* QA: ?fps shows the frame rate (also in Cardboard). */
+.fps-meter {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--safe-b) + 6px);
+  transform: translateX(-50%);
+  z-index: var(--z-overlay);
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #b8f5c8;
+  font: 600 12px/1 ui-monospace, monospace;
+  pointer-events: none;
+}

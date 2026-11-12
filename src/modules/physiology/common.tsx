@@ -85,6 +85,7 @@ export function InfoSheet({ info, credit, onClose }: { info: PartInfo; credit: s
       key={info.title}
       title={info.title}
       subtitle={info.subtitle}
+      vr={info.text}
       onClose={onClose}
       footer={
         info.link ? (

@@ -1,6 +1,7 @@
 // Shared 3D pieces for the anatomy screens (Atlas + physiology): studio light,
 // the clean x-ray look, screen-sized 3D labels with leader lines, and a camera
-// rig that frames a box or flies to a part inside the free part of the screen.
+// rig that frames a box or flies to a part inside the free part of the screen
+// (in Magic Window and VR: where you stand to look at the box).
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Billboard, CameraControls, Line, type CameraControlsImpl } from '@react-three/drei';
@@ -12,12 +13,16 @@ import {
   type BufferGeometry,
   type Group,
   type PerspectiveCamera,
+  type Vector3Tuple,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Text3D } from '../../three/Text3D';
 import { haptic, isTap } from '../../three/interaction';
 import { getViewInsets } from '../../ui/viewInsets';
 import { useAr } from '../../xr/ar/arTypes';
+import type { VrView } from '../../xr/vr/vrCamera';
+import { useVr } from '../../xr/vr/vrContext';
+import { VrViewpoint } from '../../xr/vr/VrViewpoint';
 import { noRaycast, xrayCacheKey, xrayShader, type CameraFocus, type FrameBox, type LabelSpec } from './sceneUtils';
 
 
@@ -176,15 +181,48 @@ interface CameraRigProps {
   maxDistance?: number;
 }
 
+/** Where the camera stands to frame a box (front, left side or angled), for a view of tan(half fov) tanV × tanH. */
+function framePose(box: FrameBox, view: NonNullable<CameraRigProps['view']>, tanV: number, tanH: number, margin: number): { position: Vector3Tuple; target: Vector3Tuple } {
+  const [x0, y0, z0, x1, y1, z1] = box.split(',').map(Number);
+  const cx = (x0 + x1) / 2;
+  const cy = (y0 + y1) / 2;
+  const cz = (z0 + z1) / 2;
+  const target: Vector3Tuple = [cx, cy, cz];
+  if (view === 'angled') {
+    // From the left side, turned towards the front and raised.
+    const dir = new Vector3(1, 0.3, 0.8).normalize();
+    const right = new Vector3(0, 1, 0).cross(dir).normalize();
+    const up = dir.clone().cross(right);
+    // Half the box's size along an axis of the view.
+    const extent = (axis: Vector3) => (Math.abs(axis.x) * (x1 - x0) + Math.abs(axis.y) * (y1 - y0) + Math.abs(axis.z) * (z1 - z0)) / 2;
+    const distance = Math.max(extent(up) / tanV, extent(right) / tanH) * margin + 2 * extent(dir);
+    return { position: [cx + dir.x * distance, cy + dir.y * distance, cz + dir.z * distance], target };
+  }
+  if (view === 'left') {
+    const distance = Math.max((y1 - y0) / 2 / tanV, (z1 - z0) / 2 / tanH) * margin + (x1 - x0) / 2;
+    return { position: [x1 + distance, cy + distance * 0.02, cz], target };
+  }
+  const distance = Math.max((y1 - y0) / 2 / tanV, (x1 - x0) / 2 / tanH) * margin + (z1 - z0) / 2;
+  return { position: [cx, cy + distance * 0.02, z1 + distance], target };
+}
+
 /**
  * Orbit camera (one finger turns, pinch zooms, two fingers move) that frames
  * things inside the part of the screen not covered by bars and sheets.
  * In AR the phone is the camera: the rig only tells AR what to place (its box).
+ * In Magic Window and VR you stand in front of the box and look around.
  */
 export function CameraRig(props: CameraRigProps) {
   const { active, reportFrame } = useAr();
+  const { kind } = useVr();
   useEffect(() => reportFrame(props.frame), [reportFrame, props.frame]);
-  return active ? null : <OrbitRig {...props} />;
+  if (active) return null;
+  return kind ? <FrameViewpoint {...props} /> : <OrbitRig {...props} />;
+}
+
+function FrameViewpoint({ frame, view = 'front', margin = 1.06 }: CameraRigProps) {
+  const fit = useMemo<VrView['pose']>(() => (tanV, tanH) => framePose(frame, view, tanV, tanH, margin), [frame, view, margin]);
+  return <VrViewpoint fit={fit} />;
 }
 
 function OrbitRig({ frame, focus, resetToken = 0, margin = 1.06, view = 'front', minDistance = 0.1, maxDistance = 7 }: CameraRigProps) {
@@ -208,29 +246,9 @@ function OrbitRig({ frame, focus, resetToken = 0, margin = 1.06, view = 'front',
     (box: FrameBox, animate: boolean) => {
       const controls = controlsRef.current;
       if (!controls) return;
-      const [x0, y0, z0, x1, y1, z1] = box.split(',').map(Number);
       const { tanV, tanH } = freeView();
-      const cx = (x0 + x1) / 2;
-      const cy = (y0 + y1) / 2;
-      const cz = (z0 + z1) / 2;
-      if (view === 'angled') {
-        // From the left side, turned towards the front and raised.
-        const dir = new Vector3(1, 0.3, 0.8).normalize();
-        const right = new Vector3(0, 1, 0).cross(dir).normalize();
-        const up = dir.clone().cross(right);
-        // Half the box's size along an axis of the view.
-        const extent = (axis: Vector3) => (Math.abs(axis.x) * (x1 - x0) + Math.abs(axis.y) * (y1 - y0) + Math.abs(axis.z) * (z1 - z0)) / 2;
-        const distance = Math.max(extent(up) / tanV, extent(right) / tanH) * margin + 2 * extent(dir);
-        void controls.setLookAt(cx + dir.x * distance, cy + dir.y * distance, cz + dir.z * distance, cx, cy, cz, animate);
-        return;
-      }
-      if (view === 'left') {
-        const distance = Math.max((y1 - y0) / 2 / tanV, (z1 - z0) / 2 / tanH) * margin + (x1 - x0) / 2;
-        void controls.setLookAt(x1 + distance, cy + distance * 0.02, cz, cx, cy, cz, animate);
-        return;
-      }
-      const distance = Math.max((y1 - y0) / 2 / tanV, (x1 - x0) / 2 / tanH) * margin + (z1 - z0) / 2;
-      void controls.setLookAt(cx, cy + distance * 0.02, z1 + distance, cx, cy, cz, animate);
+      const { position: p, target: t } = framePose(box, view, tanV, tanH, margin);
+      void controls.setLookAt(p[0], p[1], p[2], t[0], t[1], t[2], animate);
     },
     [freeView, margin, view],
   );

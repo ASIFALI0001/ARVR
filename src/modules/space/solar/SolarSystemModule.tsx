@@ -8,6 +8,8 @@ import { findBodyById, MAX_TRUE_DISTANCE, MAX_VISUAL_DISTANCE, type BodyData, ty
 import { ModuleShell } from '../../../ui/layout';
 import { useRoute } from '../../../router/router';
 import { HideInAr } from '../../../xr/ar/ArStage';
+import { isPhoneCamera } from '../../../xr/viewModes';
+import { OnlyIn3d, VrViewpoint } from '../../../xr/vr/VrViewpoint';
 import type { ArOptions } from '../../../xr/ar/arTypes';
 import type { XRViewerProps } from '../../../xr/XRViewer';
 import { XRViewer } from '../../../xr/XRViewer';
@@ -66,9 +68,9 @@ function bodySubtitle(found: { data: BodyData | MoonData; isMoon: boolean; paren
 
 export default function SolarSystemModule() {
   const [chosenScale, setScaleMode] = useState<ScaleMode>('visual');
-  // True scale does not fit in a room: AR always uses the visual scale.
+  // True scale does not fit in a room (or around you): AR, Magic Window and VR use the visual scale.
   const viewMode = useRoute().query.get('mode');
-  const arMode = viewMode === 'ar-place' || viewMode === 'ar-marker';
+  const arMode = isPhoneCamera(viewMode);
   const scaleMode: ScaleMode = arMode ? 'visual' : chosenScale;
   const [timeSpeed, setTimeSpeed] = useState(1);
   const [showOrbits, setShowOrbits] = useState(true);
@@ -129,7 +131,9 @@ export default function SolarSystemModule() {
           onSelect={handleSelect}
         />
         <CameraRig selectedId={selectedId} scaleMode={scaleMode} flyToken={flyToken} resetToken={resetToken} />
-        <HideInAr>
+        {/* Magic Window and VR: float above the planets, between Jupiter and Saturn, and look around. */}
+        <VrViewpoint position={[0, 2.5, 15]} target={[0, 0, 0]} drag="look" unit={3} />
+        <OnlyIn3d>
           <OrbitControls
             enablePan
             enableZoom
@@ -139,12 +143,12 @@ export default function SolarSystemModule() {
             makeDefault
             regress
           />
-        </HideInAr>
+        </OnlyIn3d>
       </XRViewer>
 
       {!hasSelected && panel === 'none' && (
         <div className="hud-top">
-          <div className="hint glass hint--temp">Tap a planet to fly to it</div>
+          <div className="hint glass hint--temp">{arMode ? 'Tap a planet to read about it' : 'Tap a planet to fly to it'}</div>
         </div>
       )}
 
@@ -176,6 +180,7 @@ export default function SolarSystemModule() {
           key={selected.data.id}
           title={selected.data.name}
           subtitle={bodySubtitle(selected)}
+          vr={selected.data.info}
           onClose={() => setSelectedId(null)}
           footer={
             arMode ? undefined : (
