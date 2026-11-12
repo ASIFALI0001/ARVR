@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <title>EduXR AR cards</title>
+    <style>
+      :root {
+        --bg: #08090b;
+        --surface: #141619;
+        --text: #f2f3f5;
+        --text-2: #a4aab5;
+        --accent: #ff8d7a;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      }
+      header {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 32px 20px 8px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 28px;
+        letter-spacing: -0.01em;
+      }
+      ol {
+        margin: 0;
+        padding-left: 20px;
+        color: var(--text-2);
+      }
+      ol b {
+        color: var(--text);
+        font-weight: 600;
+      }
+      button {
+        margin-top: 16px;
+        min-height: 48px;
+        padding: 0 22px;
+        border: 0;
+        border-radius: 14px;
+        background: var(--text);
+        color: #0b0c0e;
+        font: 600 16px system-ui, -apple-system, 'Segoe UI', sans-serif;
+        cursor: pointer;
+      }
+      main {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 16px 20px 40px;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+        gap: 20px;
+      }
+      figure {
+        margin: 0;
+        padding: 12px;
+        border-radius: 18px;
+        background: var(--surface);
+      }
+      figure img {
+        display: block;
+        width: 100%;
+        aspect-ratio: 3 / 4;
+        border-radius: 10px;
+      }
+      figcaption {
+        margin-top: 10px;
+        font-size: 14px;
+        color: var(--text-2);
+      }
+      figcaption b {
+        display: block;
+        color: var(--text);
+        font-size: 16px;
+      }
+      footer {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 0 20px 40px;
+        font-size: 13px;
+        color: var(--text-2);
+      }
+      @media print {
+        @page {
+          size: A4;
+          margin: 12mm;
+        }
+        body {
+          background: #fff;
+          color: #000;
+        }
+        header,
+        footer {
+          display: none;
+        }
+        main {
+          display: block;
+          max-width: none;
+          padding: 0;
+        }
+        figure {
+          padding: 0;
+          background: none;
+          text-align: center;
+          break-after: page;
+        }
+        figure:last-child {
+          break-after: auto;
+        }
+        figure img {
+          width: 150mm;
+          height: 200mm;
+          margin: 8mm auto 0;
+          border-radius: 0;
+        }
+        figcaption,
+        figcaption b {
+          color: #000;
+          font-size: 12pt;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>EduXR AR cards</h1>
+      <ol>
+        <li>Print the cards (A4, <b>actual size</b>, one card per page) or show one on another screen.</li>
+        <li>Lay a card flat on a table in good light.</li>
+        <li>In EduXR open the card's screen, tap the <b>eye</b> button at the top, choose <b>AR — Marker</b> and point the camera at the card.</li>
+      </ol>
+      <button type="button" onclick="window.print()">Print the cards</button>
+    </header>
+    <main>
+      <figure>
+        <img src="body.jpg" alt="Body card" />
+        <figcaption><b>Body card</b>Anatomy Atlas, Lungs, Digestion</figcaption>
+      </figure>
+      <figure>
+        <img src="heart.jpg" alt="Heart card" />
+        <figcaption><b>Heart card</b>Heart (outside and cut open)</figcaption>
+      </figure>
+      <figure>
+        <img src="brain.jpg" alt="Brain card" />
+        <figcaption><b>Brain card</b>Brain (lobes, inside, neuron)</figcaption>
+      </figure>
+      <figure>
+        <img src="solar.jpg" alt="Solar System card" />
+        <figcaption><b>Solar System card</b>Solar System</figcaption>
+      </figure>
+    </main>
+    <footer>
+      Card pictures are rendered from EduXR's own scenes: anatomy models by Z-Anatomy (CC BY-SA 4.0), planet textures by Solar
+      System Scope (CC BY 4.0). Tracking by MindAR (MIT).
+    </footer>
+  </body>
+</html>

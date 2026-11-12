@@ -16,6 +16,7 @@
     "models:names": "node --experimental-strip-types --no-warnings=ExperimentalWarning scripts/extract-names.mjs",
     "models:extra": "node --max-old-space-size=8192 scripts/build-extra-models.mjs",
     "thumbs": "node scripts/render-thumbs.mjs https://localhost:5173/",
+    "markers": "node scripts/make-markers.mjs https://localhost:5173/",
     "analyze": "vite build --mode analyze"
   },
   "dependencies": {
