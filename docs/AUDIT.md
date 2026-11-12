@@ -59,6 +59,8 @@ _How it was checked: I read every file in `src/`, ran `npm install`, `npm run bu
 | Stray second observer cone | `DayNightSeasons.tsx:162` | Un-rotated duplicate of the red marker |
 | `createXRStore()` runs at import time | `SolarSystemModule.tsx:17` | Runs even on the home screen: adds a hidden div to `<body>` and a global key listener; its default `offerSession: true` lets supporting browsers show their own "Enter AR/VR" prompt |
 
+**Update (Phase 2b):** the shape-built Human Body Explorer (`HumanBody`, `HumanBodyModel`, `bodyData`, `WholeBody`, `OrganSystems`, `BeatingHeart`, `Lungs`, `Brain`, `Digestion`, `CrossSection`, `ScaleZoom`) was replaced by physiology screens built on the Z-Anatomy organs and three close-up models, so the findings above that name those files no longer apply.
+
 ## 5. Slow or heavy on phones
 
 - No code splitting (see §2).
