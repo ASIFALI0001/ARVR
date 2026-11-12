@@ -13,7 +13,7 @@ import { CameraRig, Label3D, StudioLights } from '../anatomy/sceneKit';
 import { frameBox, spreadLabels, type LabelSpec } from '../anatomy/sceneUtils';
 import { InfoSheet, LiveTrace, PhysioShell, type PartInfo } from './common';
 import { OrganLook, buildSubset, createSubsetRaycast, type PickGroup } from './organKit';
-import { AR_ORGAN, CLOSE_UPS, CREDITS, Rhythm, isShot, useCloseUp, usePhysioModels } from './physio';
+import { AR_ORGAN, CARD_HEART, CLOSE_UPS, CREDITS, Rhythm, isShot, useCloseUp, usePhysioModels } from './physio';
 
 const HEART = 0; // heart wall, valves, papillary muscles, coronary vessels (they beat together)
 const GREAT = 1; // aorta, pulmonary arteries and veins, venae cavae near the heart
@@ -107,6 +107,7 @@ export default function HeartModule() {
       failed={failed || (closeUp && cutHeart.status === 'error')}
       onRetry={failed ? retry : cutHeart.retry}
       ar={AR_ORGAN}
+      marker={CARD_HEART}
       onPointerMissed={() => setInfo(null)}
       scene={
         models &&

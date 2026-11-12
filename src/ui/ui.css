@@ -1574,3 +1574,42 @@
   height: 1px;
   opacity: 0;
 }
+
+/* ---------- AR: Marker (camera + printed card) ---------- */
+/* The camera image fills the view, behind the see-through 3D canvas. */
+.marker-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #000;
+}
+.module.is-marker,
+.module.is-marker .module__stage,
+.module.is-marker .xr-viewer {
+  background: transparent !important;
+}
+.ar-bar__spacer {
+  width: var(--tap);
+  flex: none;
+}
+.marker-card__picture {
+  width: 96px;
+  height: 128px;
+  border-radius: 10px;
+  object-fit: cover;
+  box-shadow: var(--shadow);
+}
+.marker-hint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 8px;
+}
+.marker-hint img {
+  width: 27px;
+  height: 36px;
+  border-radius: 4px;
+  object-fit: cover;
+}

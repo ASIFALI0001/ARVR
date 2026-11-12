@@ -1,3 +1,4 @@
+import { canGoBack, setQuery } from '../router/router';
 import type { DeviceCapabilities } from './capabilities';
 
 export type ViewMode = '3d' | 'magic' | 'ar-place' | 'ar-marker' | 'cardboard';
@@ -18,11 +19,13 @@ export const VIEW_MODES: readonly ViewModeInfo[] = [
 ];
 
 /** Modes built so far. This list grows phase by phase (see PHASES.md). */
-export const IMPLEMENTED_MODES: readonly ViewMode[] = ['3d', 'ar-place'];
+export const IMPLEMENTED_MODES: readonly ViewMode[] = ['3d', 'ar-place', 'ar-marker'];
 
 /** What the current screen offers (AR needs the screen's support, not just the phone's). */
 export interface ScreenModes {
   ar?: boolean;
+  /** The screen has a printed AR card. */
+  marker?: boolean;
 }
 
 export interface ModeAvailability {
@@ -59,7 +62,14 @@ export function modeAvailability(mode: ViewMode, caps: DeviceCapabilities, scree
   if (checking) return { available: false, reason: 'Checking this phone…', status: 'checking' };
   if (!IMPLEMENTED_MODES.includes(mode)) return { available: false, reason: 'Coming soon', status: 'soon' };
   if (mode === 'ar-place' && !screen.ar) return { available: false, reason: 'Not on this screen yet', status: 'soon' };
+  if (mode === 'ar-marker' && !screen.marker) return { available: false, reason: 'Not on this screen yet', status: 'soon' };
   return { available: true, status: 'ok' };
+}
+
+/** Back to the 3D view. The mode picker added a history entry, so going back keeps the history clean. */
+export function leaveViewMode(): void {
+  if (canGoBack()) window.history.back();
+  else setQuery({ mode: undefined }, { replace: true });
 }
 
 export function parseViewMode(value: string | null): ViewMode {

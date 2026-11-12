@@ -78,8 +78,9 @@ export function ModuleShell({ title, subtitle, backTo, topic, actions, viewModes
   const [modesOpen, setModesOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const [arSupported, setArSupported] = useState(false);
+  const [markerSupported, setMarkerSupported] = useState(false);
   const [arLook, setArLook] = useState<ArLook>('none');
-  const moduleContext = useMemo(() => ({ setArSupported, setArLook }), []);
+  const moduleContext = useMemo(() => ({ setArSupported, setMarkerSupported, setArLook }), []);
 
   // Report how much of the top is covered (top bar + floating top panels) so
   // the 3D view keeps the model in the free area. Re-measured after each render.
@@ -106,7 +107,7 @@ export function ModuleShell({ title, subtitle, backTo, topic, actions, viewModes
   });
   useEffect(() => () => clearViewInset('module-chrome'), []);
 
-  const classes = ['module', `topic-${topic}`, query.has('shot') && 'module--shot', arLook !== 'none' && 'is-ar', arLook === 'overlay' && 'is-ar-overlay'];
+  const classes = ['module', `topic-${topic}`, query.has('shot') && 'module--shot', arLook !== 'none' && 'is-ar', arLook === 'overlay' && 'is-ar-overlay', arLook === 'marker' && 'is-marker'];
   return (
     <ModuleContext.Provider value={moduleContext}>
       <div ref={rootRef} className={classes.filter(Boolean).join(' ')}>
@@ -137,7 +138,7 @@ export function ModuleShell({ title, subtitle, backTo, topic, actions, viewModes
           <BottomSheet modal title="How do you want to view this?" initialSnap="full" onClose={() => setModesOpen(false)}>
             <ViewModeList
               current={mode}
-              screen={{ ar: arSupported }}
+              screen={{ ar: arSupported, marker: markerSupported }}
               onPick={(next) => {
                 setModesOpen(false);
                 setQuery({ mode: next === '3d' ? undefined : next }, { replace: false });

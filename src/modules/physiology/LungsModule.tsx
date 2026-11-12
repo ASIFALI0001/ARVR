@@ -16,7 +16,7 @@ import { InfoSheet, LiveTrace, PhysioShell, type PartInfo } from './common';
 import { OrganLook, buildSubset, createSubsetRaycast, rules } from './organKit';
 import { AlveoliScene } from './AlveoliScene';
 import { GAS_COLORS } from './gasStream';
-import { AR_CLOSE_UP, AR_ORGAN, CLOSE_UPS, CREDITS, Rhythm, breath, isShot, useCloseUp, usePhysioModels } from './physio';
+import { AR_CLOSE_UP, AR_ORGAN, CARD_BODY, CLOSE_UPS, CREDITS, Rhythm, breath, isShot, useCloseUp, usePhysioModels } from './physio';
 
 const LEFT = 0;
 const RIGHT = 1;
@@ -93,6 +93,7 @@ export default function LungsModule() {
       failed={failed || (closeUp && alveoli.status === 'error')}
       onRetry={failed ? retry : alveoli.retry}
       ar={closeUp ? AR_CLOSE_UP : AR_ORGAN}
+      marker={CARD_BODY}
       onPointerMissed={() => setInfo(null)}
       scene={
         models &&

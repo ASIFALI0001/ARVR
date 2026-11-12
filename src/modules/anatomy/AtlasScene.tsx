@@ -1,7 +1,7 @@
 // The 3D part of the Anatomy Atlas (rendered inside the XRViewer canvas).
 import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
-import { AdditiveBlending, Box3, DoubleSide, Plane, Vector3, type MeshBasicMaterial, type WebGLProgramParametersWithUniforms } from 'three';
+import { AdditiveBlending, Box3, DoubleSide, Plane, Vector3, type Group, type MeshBasicMaterial, type WebGLProgramParametersWithUniforms } from 'three';
 import { haptic, isTap } from '../../three/interaction';
 import { ANATOMY } from './anatomyData';
 import {
@@ -70,17 +70,24 @@ export function AtlasScene({ models, shown, opacity, explode, slice, selection, 
   const bounds = box.isEmpty() ? BODY : [...box.min.toArray(), ...box.max.toArray()];
   const frame = bounds.map((v) => v.toFixed(2)).join(',');
 
-  // The cutting plane, in the frame's range.
+  // The cutting plane, in the frame's range. It is set in the body's own space and moved into
+  // world space every frame (clipping planes are in world space; AR moves and scales the body).
+  const rootRef = useRef<Group>(null);
+  const localPlane = useMemo(() => new Plane(), []);
   const plane = useMemo(() => new Plane(), []);
   const planes = useMemo(() => [plane], [plane]);
   useEffect(() => {
     if (!slice) return;
     const [x0, y0, z0, x1, y1, z1] = frame.split(',').map(Number);
     const lerp = (a: number, b: number) => a + (b - a) * slice.at;
-    if (slice.axis === 'y') plane.set(new Vector3(0, -1, 0), lerp(y0, y1));
-    else if (slice.axis === 'z') plane.set(new Vector3(0, 0, -1), lerp(z0, z1));
-    else plane.set(new Vector3(-1, 0, 0), lerp(x0, x1));
-  }, [slice, frame, plane]);
+    if (slice.axis === 'y') localPlane.set(new Vector3(0, -1, 0), lerp(y0, y1));
+    else if (slice.axis === 'z') localPlane.set(new Vector3(0, 0, -1), lerp(z0, z1));
+    else localPlane.set(new Vector3(-1, 0, 0), lerp(x0, x1));
+  }, [slice, frame, localPlane]);
+  useFrame(() => {
+    const root = rootRef.current;
+    if (slice && root) plane.copy(localPlane).applyMatrix4(root.matrixWorld);
+  });
   const clipping = slice ? planes : null;
 
   // The camera target for a search result / "Zoom to it", once its model is there.
@@ -92,7 +99,7 @@ export function AtlasScene({ models, shown, opacity, explode, slice, selection, 
   }, [focus, focusModel]);
 
   return (
-    <>
+    <group ref={rootRef}>
       <StudioLights />
       {shown.map((id) => {
         const model = models[id];
@@ -107,7 +114,7 @@ export function AtlasScene({ models, shown, opacity, explode, slice, selection, 
         </Suspense>
       )}
       <CameraRig frame={frame} focus={cameraFocus} resetToken={resetToken} />
-    </>
+    </group>
   );
 }
 

@@ -11,7 +11,7 @@ import { pieceAt, type SystemModel } from '../anatomy/atlasModel';
 import { CameraRig, Label3D, StudioLights, XrayGhost } from '../anatomy/sceneKit';
 import { frameBox, spreadLabels, type CameraFocus, type LabelSpec } from '../anatomy/sceneUtils';
 import { InfoSheet, PhysioShell, type PartInfo } from './common';
-import { AR_ORGAN, CREDITS, isShot, usePhysioModels } from './physio';
+import { AR_ORGAN, CARD_BODY, CREDITS, isShot, usePhysioModels } from './physio';
 import { OrganLook, buildSubset, createSubsetRaycast, rules } from './organKit';
 
 const MOUTH = 0;
@@ -155,6 +155,7 @@ export default function DigestionModule() {
       onRetry={retry}
       onPointerMissed={() => setInfo(null)}
       ar={AR_ORGAN}
+      marker={CARD_BODY}
       scene={
         models && (
           <DigestionScene

@@ -39,6 +39,11 @@ export const AR_ORGAN: ArOptions = {
 };
 /** The brain is labelled on its left side, so that side faces you. */
 export const AR_BRAIN: ArOptions = { ...AR_ORGAN, facing: 'left' };
+/** AR Marker: the printed cards (the lungs and digestion use the body card). */
+export const CARD_HEART = { card: 'heart' } as const;
+export const CARD_BRAIN = { card: 'brain', facing: 'left' } as const;
+export const CARD_BODY = { card: 'body' } as const;
+
 /** AR sizes for magnified close-ups (a nerve cell, air sacs). */
 export const AR_CLOSE_UP: ArOptions = {
   sizes: [

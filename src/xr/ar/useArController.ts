@@ -4,8 +4,8 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import type { XRStore } from '@react-three/xr';
 import { Vector3, type Camera, type Group } from 'three';
-import { canGoBack, setQuery } from '../../router/router';
 import { haptic } from '../../three/interaction';
+import { leaveViewMode } from '../viewModes';
 import { ArGestures } from './gestures';
 import { ArPlacement, contentOffset, fitTo, type ArOptions, type ArSize } from './arTypes';
 
@@ -22,12 +22,6 @@ function errorMessage(error: unknown): string {
     return 'This phone could not start AR. Check that “Google Play Services for AR” is installed and up to date, then try again.';
   }
   return 'AR could not start. Close other apps that use the camera, then try again.';
-}
-
-function leaveArMode(): void {
-  // The mode picker added a history entry for AR: going back keeps the history clean.
-  if (canGoBack()) window.history.back();
-  else setQuery({ mode: undefined }, { replace: true });
 }
 
 const noSubscribe = () => () => {};
@@ -124,7 +118,7 @@ export function useArController(kind: ArKind | null, options: ArOptions | undefi
       setSurface(false);
       if (exiting.current) {
         exiting.current = false;
-        leaveArMode();
+        leaveViewMode();
       } else {
         setNotice('AR stopped (the phone closed the camera, for example when you switched apps). Start it again to continue.');
       }
@@ -187,7 +181,7 @@ export function useArController(kind: ArKind | null, options: ArOptions | undefi
       exiting.current = true;
       void current.end();
     } else {
-      leaveArMode();
+      leaveViewMode();
     }
   };
 

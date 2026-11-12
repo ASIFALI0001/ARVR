@@ -1,37 +1,46 @@
-// The 3D side of AR "Place in Room". Wraps every screen's scene: outside a
-// session it changes nothing; in a session it hides the scene until it is
-// placed, then stands it on the real surface (scaled, turned towards you, with
-// a short drop-in and a soft shadow), and shows a reticle while you look for a
-// surface. Hit tests and anchors (Android WebXR) run in ArXr.tsx, loaded only in AR.
+// The 3D side of AR. Wraps every screen's scene: outside AR it changes nothing.
+// - "place" (WebXR): hides the scene until it is placed, then stands it on the real surface
+//   (scaled, turned towards you, with a short drop-in and a soft shadow) and shows a reticle
+//   while you look for a surface. Hit tests and anchors run in ArXr.tsx, loaded only in AR.
+// - "marker" (camera + printed card): stands the scene on the card, pops it in when the card
+//   is found, keeps it a moment when the card is lost, then shrinks it away.
 import { useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { CanvasTexture, Vector3, type Group, type Mesh, type MeshBasicMaterial } from 'three';
+import { HOLD_MS, OUT_MS, type MarkerPose } from '../marker/markerPose';
 import { ArContext, contentOffset, useAr, type ArContextValue, type ArPlacement, type ArSize } from './arTypes';
+
+export type ArMode = 'place' | 'marker';
 
 const noRaycast = () => {};
 const DROP_MS = 520;
+const POP_MS = 420;
 const DROP_HEIGHT = 0.12; // metres
 const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
 const easeOutBack = (t: number) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2;
 
 interface ArStageProps {
+  /** null = the normal 3D view. */
+  mode: ArMode | null;
   placement: ArPlacement;
+  /** The printed card's pose (marker mode). */
+  marker: MarkerPose;
   size: ArSize;
-  /** An AR session is running (the room is behind the scene). */
-  active: boolean;
   /** The scene's content group (also used to export it for AR Quick Look). */
   contentRef: RefObject<Group | null>;
   children: ReactNode;
 }
 
-export function ArStage({ placement, size, active, contentRef, children }: ArStageProps) {
+export function ArStage({ mode, placement, marker, size, contentRef, children }: ArStageProps) {
   const placeRef = useRef<Group>(null);
   const dropRef = useRef<Group>(null);
+  const scaleRef = useRef(1);
   const atRest = useRef(false);
+  const frameSize = useMemo(() => new Vector3(), []);
 
   const context = useMemo<ArContextValue>(
-    () => ({ active, labelScale: active ? (size.labelScale ?? 1) : 1, reportFrame: (box) => placement.setFrame(box) }),
-    [active, size, placement],
+    () => ({ active: mode != null, labelScale: mode ? (size.labelScale ?? 1) : 1, reportFrame: (box) => placement.setFrame(box) }),
+    [mode, size, placement],
   );
 
   useFrame(({ camera }) => {
@@ -39,9 +48,7 @@ export function ArStage({ placement, size, active, contentRef, children }: ArSta
     const drop = dropRef.current;
     const content = contentRef.current;
     if (!place || !drop || !content) return;
-    // three updates the AR camera's projection but not its inverse, which taps need.
-    if (active) camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-    if (!active) {
+    if (!mode) {
       // Outside AR the scene is untouched (set once).
       if (atRest.current) return;
       place.matrix.identity();
@@ -55,35 +62,49 @@ export function ArStage({ placement, size, active, contentRef, children }: ArSta
       return;
     }
     atRest.current = false;
-    place.visible = placement.placed;
-    if (!placement.placed) return;
+    const now = performance.now();
 
-    placement.pose(place.matrix);
+    if (mode === 'place') {
+      // three updates the AR camera's projection but not its inverse, which taps need.
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+      place.visible = placement.placed;
+      if (!placement.placed) return;
+      placement.pose(place.matrix);
+      const t = Math.min(1, (now - placement.placedAt) / DROP_MS);
+      drop.position.y = (1 - easeOutCubic(t)) * DROP_HEIGHT;
+      drop.scale.setScalar(0.86 + 0.14 * easeOutBack(t));
+    } else {
+      place.visible = marker.onScreen(now);
+      if (!place.visible) return;
+      place.matrix.copy(marker.matrix);
+      const appear = Math.min(1, (now - marker.foundAt) / POP_MS);
+      const away = marker.tracked ? 0 : Math.min(1, Math.max(0, (now - marker.lostAt - HOLD_MS) / OUT_MS));
+      drop.position.y = 0;
+      drop.scale.setScalar((0.86 + 0.14 * easeOutBack(appear)) * (1 - away * away));
+    }
     place.matrixWorldNeedsUpdate = true;
-    const t = Math.min(1, (performance.now() - placement.placedAt) / DROP_MS);
-    drop.position.y = (1 - easeOutCubic(t)) * DROP_HEIGHT;
-    drop.scale.setScalar(0.86 + 0.14 * easeOutBack(t));
 
-    // Content: model units → metres, resting on the surface point.
-    const s = placement.contentScale();
+    // Content: model units → metres (place) or card widths (marker), resting on the surface.
+    const s = size.scale(placement.frame.getSize(frameSize)) * (mode === 'place' ? placement.pinch : 1);
+    scaleRef.current = s;
     content.scale.setScalar(s);
-    contentOffset(placement.size, placement.frame, s, content.position);
+    contentOffset(size, placement.frame, s, content.position);
   });
 
   return (
     <ArContext.Provider value={context}>
       <group ref={placeRef} matrixAutoUpdate={false}>
-        {active && size.shadow !== false && <ShadowBlob placement={placement} />}
+        {mode && size.shadow !== false && <ShadowBlob placement={placement} scaleRef={scaleRef} />}
         <group ref={dropRef}>
           <group ref={contentRef}>{children}</group>
         </group>
       </group>
-      {active && <Reticle placement={placement} />}
+      {mode === 'place' && <Reticle placement={placement} />}
     </ArContext.Provider>
   );
 }
 
-/** Hides its children in an AR session (e.g. a starfield or the 3D camera controls). */
+/** Hides its children in AR (e.g. a starfield or the 3D camera controls). */
 export function HideInAr({ children }: { children: ReactNode }) {
   const { active } = useAr();
   return active ? null : <>{children}</>;
@@ -147,14 +168,14 @@ function getShadowTexture(): CanvasTexture {
 }
 
 /** Contact shadow on the surface under the model, sized to its footprint. */
-function ShadowBlob({ placement }: { placement: ArPlacement }) {
+function ShadowBlob({ placement, scaleRef }: { placement: ArPlacement; scaleRef: RefObject<number> }) {
   const ref = useRef<Mesh>(null);
   const texture = useMemo(() => getShadowTexture(), []);
   const size = useMemo(() => new Vector3(), []);
   useFrame(() => {
     const mesh = ref.current;
     if (!mesh) return;
-    const s = placement.contentScale();
+    const s = scaleRef.current;
     placement.frame.getSize(size);
     mesh.scale.set(Math.max(0.06, size.x * s * 0.9), Math.max(0.06, size.z * s * 0.9), 1);
   });

@@ -61,7 +61,7 @@ export default function AnatomyAtlas() {
   const parts = use(getParts());
   const { query } = useRoute();
   // In AR the phone is the camera: the buttons that move the 3D camera are hidden.
-  const arMode = query.get('mode') === 'ar-place';
+  const arMode = query.get('mode') === 'ar-place' || query.get('mode') === 'ar-marker';
   const [initial] = useState(() => initialState(query));
   const [mode, setMode] = useState<Mode>(initial.mode);
   const [current, setCurrent] = useState<SystemId>(initial.current);
@@ -212,6 +212,7 @@ export default function AnatomyAtlas() {
         background={ANATOMY_BACKGROUND}
         onPointerMissed={() => setSelection(null)}
         ar={ATLAS_AR}
+        marker={{ card: 'body' }}
       >
         <AtlasScene
           models={models}

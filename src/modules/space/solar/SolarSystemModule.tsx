@@ -9,6 +9,7 @@ import { ModuleShell } from '../../../ui/layout';
 import { useRoute } from '../../../router/router';
 import { HideInAr } from '../../../xr/ar/ArStage';
 import type { ArOptions } from '../../../xr/ar/arTypes';
+import type { XRViewerProps } from '../../../xr/XRViewer';
 import { XRViewer } from '../../../xr/XRViewer';
 import { BottomSheet } from '../../../ui/BottomSheet';
 import { Button, IconButton, SegmentedControl, Slider, Toggle } from '../../../ui/controls';
@@ -24,6 +25,14 @@ const SOLAR_AR: ArOptions = {
     { id: 'room', label: 'Walk inside', scale: () => 2.6 / 26, rest: 'center', lift: 1.2, shadow: false, labelScale: 1.5 },
   ],
 };
+/** AR Marker: floating over its card (sizes in card widths; names much bigger, the system is small). */
+const SOLAR_CARD = {
+  card: 'solar',
+  sizes: [
+    { id: 'card', label: 'On the card', scale: () => 1.3 / 60, rest: 'center', lift: 0.3, shadow: false, labelScale: 6 },
+    { id: 'big', label: 'Big', scale: () => 2.6 / 60, rest: 'center', lift: 0.6, shadow: false, labelScale: 2.5 },
+  ],
+} as const satisfies XRViewerProps['marker'];
 type Panel = 'none' | 'controls' | 'help';
 
 const SPEED_PRESETS = [
@@ -58,7 +67,8 @@ function bodySubtitle(found: { data: BodyData | MoonData; isMoon: boolean; paren
 export default function SolarSystemModule() {
   const [chosenScale, setScaleMode] = useState<ScaleMode>('visual');
   // True scale does not fit in a room: AR always uses the visual scale.
-  const arMode = useRoute().query.get('mode') === 'ar-place';
+  const viewMode = useRoute().query.get('mode');
+  const arMode = viewMode === 'ar-place' || viewMode === 'ar-marker';
   const scaleMode: ScaleMode = arMode ? 'visual' : chosenScale;
   const [timeSpeed, setTimeSpeed] = useState(1);
   const [showOrbits, setShowOrbits] = useState(true);
@@ -105,7 +115,7 @@ export default function SolarSystemModule() {
         </IconButton>
       }
     >
-      <XRViewer camera={{ position: [0, 25, 45], fov: 55, near: 0.01, far: 5000 }} onPointerMissed={() => setSelectedId(null)} ar={SOLAR_AR}>
+      <XRViewer camera={{ position: [0, 25, 45], fov: 55, near: 0.01, far: 5000 }} onPointerMissed={() => setSelectedId(null)} ar={SOLAR_AR} marker={SOLAR_CARD}>
         <ambientLight intensity={0.18} />
         {/* In AR the room is the background, and the phone is the camera. */}
         <HideInAr>

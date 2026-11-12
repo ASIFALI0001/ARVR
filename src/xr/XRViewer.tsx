@@ -1,6 +1,6 @@
-// One 3D viewer for every module: the 3D mode and AR "Place in Room" (WebXR on
-// Android, AR Quick Look on iPhone). Later phases add Magic Window, Cardboard and
-// AR Marker here, so each module gets all view modes from the same code.
+// One 3D viewer for every module: the 3D mode, AR "Place in Room" (WebXR on Android,
+// AR Quick Look on iPhone) and AR Marker (camera + printed card). Later phases add
+// Magic Window and Cardboard here, so each module gets all view modes from the same code.
 import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Canvas, useFrame, useThree, type CanvasProps, type RootState } from '@react-three/fiber';
 import { AdaptiveDpr, PerformanceMonitor, useProgress } from '@react-three/drei';
@@ -13,9 +13,13 @@ import { useModuleContext } from '../ui/moduleContext';
 import { getViewInsets } from '../ui/viewInsets';
 import { ArLayer } from './ar/ArLayer';
 import { ArStage } from './ar/ArStage';
-import type { ArOptions } from './ar/arTypes';
+import type { ArOptions, ArSize } from './ar/arTypes';
 import { useArController, type ArKind } from './ar/useArController';
 import { useDeviceCapabilities } from './capabilities';
+import { MarkerCamera } from './marker/MarkerCamera';
+import { MarkerLayer } from './marker/MarkerLayer';
+import type { MarkerId } from './marker/markers';
+import { useMarkerController } from './marker/useMarkerController';
 
 /** The WebXR part of AR, loaded only when AR is opened. */
 const ArXr = lazy(() => import('./ar/ArXr'));
@@ -31,30 +35,40 @@ export interface XRViewerProps {
   background?: string;
   /** AR "Place in Room" for this screen (sizes to choose from…); without it the screen has no AR. */
   ar?: ArOptions;
+  /** AR Marker: the printed card that shows this screen (its sizes are in card widths). */
+  marker?: { card: MarkerId; sizes?: ArSize[]; facing?: 'front' | 'left' };
 }
 
 const IGNORE_DECLINE_MS = 4000; // first seconds include shader compiles and texture uploads
 
-export function XRViewer({ children, camera, gl, onPointerMissed, background = '#000', ar }: XRViewerProps) {
+export function XRViewer({ children, camera, gl, onPointerMissed, background = '#000', ar, marker }: XRViewerProps) {
   const quality = useQuality();
   const visible = usePageVisible();
   const { query } = useRoute();
   const caps = useDeviceCapabilities();
-  const { setArSupported, setArLook } = useModuleContext();
+  const { setArSupported, setMarkerSupported, setArLook } = useModuleContext();
   const wantsAr = ar != null && query.get('mode') === 'ar-place';
+  const wantsMarker = marker != null && query.get('mode') === 'ar-marker' && caps.camera;
   const arKind: ArKind | null = !wantsAr ? null : caps.webxrAR ? 'webxr' : caps.quickLook ? 'quicklook' : null;
   const getState = useRef<RootState['get'] | null>(null);
   const contentRef = useRef<Group>(null);
   const getCamera = useCallback(() => getState.current?.().camera ?? null, []);
   const arc = useArController(arKind, ar, getCamera, contentRef);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const getVideo = useCallback(() => videoRef.current, []);
+  const markers = useMarkerController(wantsMarker ? marker.card : null, getVideo, marker?.sizes, marker?.facing);
   const inAr = arc.active;
+  const onCard = markers.active;
+  const arMode = inAr ? 'place' : onCard ? 'marker' : null;
 
   const hasAr = ar != null;
+  const hasMarker = marker != null;
   useEffect(() => setArSupported(hasAr), [setArSupported, hasAr]);
-  useEffect(() => setArLook(inAr ? (arc.overlay ? 'overlay' : 'ui') : 'none'), [setArLook, inAr, arc.overlay]);
+  useEffect(() => setMarkerSupported(hasMarker), [setMarkerSupported, hasMarker]);
+  useEffect(() => setArLook(inAr ? (arc.overlay ? 'overlay' : 'ui') : onCard ? 'marker' : 'none'), [setArLook, inAr, onCard, arc.overlay]);
   useEffect(() => () => setArLook('none'), [setArLook]);
-  // In AR, taps reach the 3D parts only once the model stands in the room.
-  const sceneTaps = !inAr || arc.placed;
+  // In AR, taps reach the 3D parts only once the model is there (placed, or its card is seen).
+  const sceneTaps = arMode === 'place' ? arc.placed : arMode === 'marker' ? markers.tracked : true;
   useEffect(() => getState.current?.().setEvents({ enabled: sceneTaps }), [sceneTaps]);
   // Antialias can only be chosen when the WebGL context is created.
   const [antialias] = useState(quality.antialias);
@@ -99,6 +113,8 @@ export function XRViewer({ children, camera, gl, onPointerMissed, background = '
 
   return (
     <div className="xr-viewer" style={{ background }} {...arc.pointerHandlers}>
+      {/* AR Marker: the camera image, behind the see-through 3D canvas. */}
+      {wantsMarker && <video ref={videoRef} className="marker-video" playsInline muted />}
       <Canvas
         key={canvasKey}
         dpr={quality.dpr}
@@ -112,9 +128,10 @@ export function XRViewer({ children, camera, gl, onPointerMissed, background = '
         {/* Resolution and the camera's view offset belong to the 3D view; an AR session sets its own. */}
         {!inAr && <PerformanceMonitor onDecline={onDecline} onIncline={onIncline} flipflops={4} onFallback={onDecline} />}
         {!inAr && <AdaptiveDpr />}
-        {!inAr && <ViewOffsetRig />}
+        {!arMode && <ViewOffsetRig />}
+        {onCard && <MarkerCamera projection={markers.projection} />}
         <ShotCamera />
-        <ArStage placement={arc.placement} size={arc.size} active={inAr} contentRef={contentRef}>
+        <ArStage mode={arMode} placement={arc.placement} marker={markers.pose} size={arMode === 'marker' ? markers.size : arc.size} contentRef={contentRef}>
           <Suspense fallback={null}>{children}</Suspense>
         </ArStage>
         {arc.store && (
@@ -125,6 +142,7 @@ export function XRViewer({ children, camera, gl, onPointerMissed, background = '
       </Canvas>
       <SceneProgress />
       {wantsAr && <ArLayer ar={arc} />}
+      {wantsMarker && <MarkerLayer marker={markers} />}
       {contextLost && (
         <div className="overlay" role="alert">
           <div className="overlay__card glass">

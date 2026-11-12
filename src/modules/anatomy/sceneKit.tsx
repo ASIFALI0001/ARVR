@@ -103,10 +103,10 @@ export function Label3D({ spec, onTap, scale = 1 }: { spec: LabelSpec; onTap?: (
     // tan(half the vertical field of view), from the projection: also right for the AR camera.
     const tanHalfFov = 1 / camera.projectionMatrix.elements[5];
     const worldPerPx = (2 * eye.distanceTo(world) * tanHalfFov) / Math.max(1, size.height);
-    const target = Math.min(2.5, Math.max(0.15, (LABEL_PX * worldPerPx) / LABEL_FONT)) * scale;
-    // In AR the whole scene is scaled (life size, tabletop, pinch): keep the label's size on screen.
-    const parent = group.parent ? group.parent.getWorldScale(parentScale).x : 1;
-    group.scale.setScalar(target / Math.max(1e-4, parent));
+    // In AR the scene is scaled (life size, tabletop, pinch; on a card even the units are camera
+    // pixels): keep the label's size on screen, with the limits in the model's own units.
+    const parent = Math.max(1e-6, group.parent ? group.parent.getWorldScale(parentScale).x : 1);
+    group.scale.setScalar(Math.min(2.5, Math.max(0.15, (LABEL_PX * worldPerPx) / LABEL_FONT / parent)) * scale);
   });
 
   const x = spec.side * LABEL_DX;
