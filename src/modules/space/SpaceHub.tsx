@@ -1,52 +1,25 @@
 import { navigate } from '../../router/router';
-import { EmojiArt, HubPage, TopicCard } from '../../ui/cards';
+import { prefetch } from '../../routes';
+import { FeatureCard, HubPage, ListRow } from '../../ui/cards';
 
 export default function SpaceHub() {
   return (
-    <HubPage
-      topic="space"
-      backTo="/"
-      backLabel="Home"
-      kicker="Solar System & Space"
-      title="Explore space"
-      text="Fly between the planets, see why we have seasons and eclipses, and visit a black hole."
-    >
-      <div className="card-grid">
-        <TopicCard
-          compact
-          kicker="8 planets, Pluto and major moons"
+    <HubPage topic="space" backTo="/" backLabel="Home" title="Space" text="Fly between the planets, see why we have seasons and eclipses, and visit a black hole.">
+      <div className="feature-list">
+        <FeatureCard
           title="Solar System"
-          text="Real textures and real orbits. Tap a planet to fly to it and read about it."
-          art={<EmojiArt emoji="🪐" />}
+          text="Real orbits and textures · tap a planet to fly there"
+          image="solar.webp"
           onClick={() => navigate('/space/solar')}
+          onPrefetch={() => prefetch('/space/solar')}
         />
-        <TopicCard
-          compact
-          kicker="Why does the Sun move?"
-          title="Day, Night & Seasons"
-          text="Tilt the Earth, move it around the Sun and watch day length change."
-          art={<EmojiArt emoji="🌍" />}
-          onClick={() => navigate('/space/daynight')}
-          delay={40}
-        />
-        <TopicCard
-          compact
-          kicker="Shadows in space"
-          title="Eclipses & Moon Phases"
-          text="Move the Moon around the Earth and find every phase and eclipse."
-          art={<EmojiArt emoji="🌘" />}
-          onClick={() => navigate('/space/eclipses')}
-          delay={80}
-        />
-        <TopicCard
-          compact
-          kicker="Constellations, star life, black holes"
-          title="Stars & Beyond"
-          text="Real constellations, the life of a star, and a black hole with a glowing disk."
-          art={<EmojiArt emoji="✨" />}
-          onClick={() => navigate('/space/stars')}
-          delay={120}
-        />
+      </div>
+
+      <h2 className="section-title">More to explore</h2>
+      <div className="list">
+        <ListRow title="Day, night & seasons" text="Tilt the Earth and orbit the Sun" image="daynight.webp" onClick={() => navigate('/space/daynight')} onPrefetch={() => prefetch('/space/daynight')} />
+        <ListRow title="Eclipses & Moon phases" text="Every phase, every eclipse" image="eclipses.webp" onClick={() => navigate('/space/eclipses')} onPrefetch={() => prefetch('/space/eclipses')} />
+        <ListRow title="Stars & beyond" text="Constellations, star life, black holes" image="stars.webp" onClick={() => navigate('/space/stars')} onPrefetch={() => prefetch('/space/stars')} />
       </div>
     </HubPage>
   );

@@ -1,12 +1,12 @@
 import { lazy, Suspense, useState } from 'react';
-import { APP_SHORT_NAME, APP_TAGLINE } from '../config/app';
+import { APP_SHORT_NAME } from '../config/app';
 import { navigate } from '../router/router';
+import { prefetch } from '../routes';
 import { useDeviceCapabilities } from '../xr/capabilities';
 import { ViewModeList } from '../xr/ViewModeList';
-import { AnatomyArt, Logo, SpaceArt } from '../ui/art';
+import { Logo } from '../ui/art';
 import { BottomSheet } from '../ui/BottomSheet';
-import { TopicCard } from '../ui/cards';
-import { Button } from '../ui/controls';
+import { FeatureCard, ListRow } from '../ui/cards';
 import { IconEye } from '../ui/icons';
 
 // The QR code library is only downloaded on desktop.
@@ -21,44 +21,34 @@ export default function Home() {
     <div className="screen">
       <main className="page">
         <div className="page__inner">
-          <header className="hero">
-            <div className="hero__brand">
-              <Logo className="hero__logo" />
-              <div>
-                <div className="hero__name">{APP_SHORT_NAME}</div>
-                <div className="hero__kicker">Anatomy &amp; Space · AR / VR</div>
-              </div>
-            </div>
-            <h1>Learn by exploring in 3D, AR and VR</h1>
-            <p>{APP_TAGLINE}</p>
-          </header>
+          <div className="wordmark">
+            <Logo />
+            {APP_SHORT_NAME}
+          </div>
+          <h1 className="page-title">Explore the body and the Solar System</h1>
+          <p className="page-lead">Real 3D models you can turn, open up and place in your room.</p>
 
-          <div className="card-grid">
-            <TopicCard
-              topic="anatomy"
-              kicker="Biology"
+          <div className="feature-list feature-list--2">
+            <FeatureCard
               title="Human Anatomy"
-              text="Bones, muscles and organs — plus a beating heart, breathing lungs and the brain."
-              art={<AnatomyArt />}
-              cta="Explore the body"
+              text="Anatomy atlas, heart, lungs, brain, digestion"
+              image="anatomy.webp"
               onClick={() => navigate('/anatomy')}
+              onPrefetch={() => prefetch('/anatomy/atlas')}
             />
-            <TopicCard
-              topic="space"
-              kicker="Space science"
-              title="Solar System & Space"
-              text="Planets and moons, day and night, eclipses, stars and black holes."
-              art={<SpaceArt />}
-              cta="Explore space"
+            <FeatureCard
+              title="Space"
+              text="Solar System, seasons, eclipses, stars"
+              image="space.webp"
               onClick={() => navigate('/space')}
-              delay={80}
+              onPrefetch={() => prefetch('/space/solar')}
+              delay={60}
             />
           </div>
 
-          <div className="page-actions">
-            <Button icon={<IconEye />} onClick={() => setHowToOpen(true)}>
-              How to view
-            </Button>
+          <h2 className="section-title">Ways to view</h2>
+          <div className="list">
+            <ListRow title="3D, AR and VR" text="See what works on this phone" icon={<IconEye size={24} />} onClick={() => setHowToOpen(true)} />
           </div>
 
           {isDesktop && (
@@ -68,13 +58,13 @@ export default function Home() {
           )}
 
           <p className="footer-note">
-            Planet textures: Solar System Scope (CC BY 4.0). 3D anatomy: Z-Anatomy (CC BY-SA 4.0).
+            3D anatomy: Z-Anatomy (CC BY-SA 4.0). Heart, neuron and air-sac close-ups: jalmer, Versal and odesypt on Sketchfab (CC BY 4.0). Planet textures: Solar System Scope (CC BY 4.0).
           </p>
         </div>
       </main>
 
       {howToOpen && (
-        <BottomSheet modal title="How to view" subtitle="Every 3D screen can be viewed in these ways" initialSnap="full" onClose={() => setHowToOpen(false)}>
+        <BottomSheet modal title="Ways to view" subtitle="Every 3D screen can be viewed like this" initialSnap="full" onClose={() => setHowToOpen(false)}>
           <ViewModeList />
         </BottomSheet>
       )}

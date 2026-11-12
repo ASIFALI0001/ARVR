@@ -321,7 +321,7 @@ export default function EclipsesMoonPhases() {
   const pct = Math.round(illuminatedFraction(moonAngle) * 100);
 
   return (
-    <ModuleShell title="Eclipses & Moon Phases" subtitle="Drag the Moon around the Earth" backTo="/space" topic="space">
+    <ModuleShell title="Moon & eclipses" subtitle="Drag the Moon around the Earth" backTo="/space" topic="space">
       <XRViewer camera={{ position: [-2, 6, 12], fov: 50, near: 0.01, far: 5000 }}>
         <CameraPose key={portrait ? 'portrait' : 'landscape'} position={portrait ? [-3, 10, 20] : [-2, 6, 12]} />
         <EclipsesScene angleRef={angleRef} showShadows={showShadows} onDragAngle={onDragAngle} />
@@ -333,26 +333,29 @@ export default function EclipsesMoonPhases() {
         <div className="hud-card glass" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <MoonPhaseCanvas theta={moonAngle} />
           <div>
-            <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 750, color: 'var(--text)' }}>{phaseName(moonAngle)}</div>
+            <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 600, color: 'var(--text)' }}>{phaseName(moonAngle)}</div>
             <div>Seen from Earth · {pct}% lit</div>
           </div>
         </div>
-        {solarEclipse && <div className="hint glass" style={{ borderColor: 'var(--danger)' }}>☀️ Solar eclipse possible — the Moon&apos;s shadow can reach Earth</div>}
-        {lunarEclipse && <div className="hint glass" style={{ borderColor: 'var(--warn)' }}>🌘 Lunar eclipse possible — the Moon is in Earth&apos;s shadow</div>}
+        {solarEclipse && <div className="hint glass hint--alert">Solar eclipse possible: the Moon&apos;s shadow can reach Earth</div>}
+        {lunarEclipse && <div className="hint glass hint--alert">Lunar eclipse possible: the Moon is in Earth&apos;s shadow</div>}
       </div>
 
       {!controlsOpen && (
         <div className="hud-bottom">
-          <Button
-            variant={autoRotate ? 'primary' : 'default'}
-            icon={autoRotate ? <IconPause size={18} /> : <IconPlay size={18} />}
-            onClick={() => setAutoRotate(!autoRotate)}
-          >
-            {autoRotate ? 'Pause' : 'Orbit the Moon'}
-          </Button>
-          <IconButton label="Controls" onClick={() => setControlsOpen(true)}>
-            <IconSliders />
-          </IconButton>
+          <div className="dock">
+            <Button
+              variant={autoRotate ? 'primary' : 'default'}
+              icon={autoRotate ? <IconPause size={18} /> : <IconPlay size={18} />}
+              onClick={() => setAutoRotate(!autoRotate)}
+            >
+              {autoRotate ? 'Pause' : 'Orbit the Moon'}
+            </Button>
+            <span className="dock__sep" />
+            <IconButton label="Controls" onClick={() => setControlsOpen(true)}>
+              <IconSliders />
+            </IconButton>
+          </div>
         </div>
       )}
 

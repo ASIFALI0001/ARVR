@@ -81,6 +81,7 @@ export function XRViewer({ children, camera, gl, onPointerMissed, background = '
         <PerformanceMonitor onDecline={onDecline} onIncline={onIncline} flipflops={4} onFallback={onDecline} />
         <AdaptiveDpr />
         <ViewOffsetRig />
+        <ShotCamera />
         <Suspense fallback={null}>{children}</Suspense>
       </Canvas>
       <SceneProgress />
@@ -144,6 +145,37 @@ function ViewOffsetRig() {
     },
     [get],
   );
+  return null;
+}
+
+interface AnyControls {
+  setLookAt?: (px: number, py: number, pz: number, tx: number, ty: number, tz: number, animate: boolean) => unknown;
+  target?: { set: (x: number, y: number, z: number) => unknown };
+  update?: () => unknown;
+}
+
+/** `?cam=px,py,pz,tx,ty,tz` in the URL places the camera (used for the card thumbnails). */
+function ShotCamera() {
+  const get = useThree((state) => state.get);
+  useEffect(() => {
+    const raw = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('cam');
+    if (!raw) return;
+    const [px, py, pz, tx = 0, ty = 0, tz = 0] = raw.split(',').map(Number);
+    const id = window.setTimeout(() => {
+      const { camera, controls } = get();
+      const c = controls as AnyControls | null;
+      if (c?.setLookAt) {
+        void c.setLookAt(px, py, pz, tx, ty, tz, false);
+        return;
+      }
+      camera.position.set(px, py, pz);
+      if (c?.target) {
+        c.target.set(tx, ty, tz);
+        c.update?.();
+      } else camera.lookAt(tx, ty, tz);
+    }, 900); // after the screen has placed its own camera
+    return () => window.clearTimeout(id);
+  }, [get]);
   return null;
 }
 

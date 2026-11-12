@@ -16,9 +16,9 @@ import { CameraPose } from '../../../three/CameraPose';
 type SubView = 'constellations' | 'lifecycle' | 'blackhole';
 
 const SUB_VIEWS: { value: SubView; label: string }[] = [
-  { value: 'constellations', label: '⭐ Constellations' },
-  { value: 'lifecycle', label: '🌟 Star life' },
-  { value: 'blackhole', label: '🕳️ Black hole' },
+  { value: 'constellations', label: 'Constellations' },
+  { value: 'lifecycle', label: 'Star life' },
+  { value: 'blackhole', label: 'Black hole' },
 ];
 
 const CAMERA: Record<SubView, [number, number, number]> = {

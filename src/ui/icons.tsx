@@ -158,3 +158,15 @@ export const IconSearch = (p: IconProps) => (
     <path d="M20 20l-3.5-3.5" />
   </Svg>
 );
+export const IconSlice = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="6" y="3" width="12" height="18" rx="4" />
+    <path d="M2 12h20" />
+  </Svg>
+);
+export const IconSplit = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M10 4a8 8 0 0 0 0 16z" />
+    <path d="M14 4a8 8 0 0 1 0 16z" />
+  </Svg>
+);

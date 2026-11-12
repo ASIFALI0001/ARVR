@@ -118,6 +118,7 @@ export interface SliderProps {
 }
 
 export function Slider({ label, value, min, max, step = 1, onChange, format, ticks, hint }: SliderProps) {
+  const pct = max > min ? ((value - min) / (max - min)) * 100 : 0;
   return (
     <label className="field">
       <span className="field__head">
@@ -131,6 +132,7 @@ export function Slider({ label, value, min, max, step = 1, onChange, format, tic
         max={max}
         step={step}
         value={value}
+        style={{ '--pct': `${pct}%` } as CSSProperties}
         onChange={(e) => onChange(Number(e.target.value))}
       />
       {ticks && (

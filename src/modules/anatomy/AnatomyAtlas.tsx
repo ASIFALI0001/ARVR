@@ -1,46 +1,52 @@
 // Anatomy Atlas: the real Z-Anatomy models of six body systems.
-// Toggle systems (one at a time or stacked), make layers see-through, tap a part
-// to name it, show labels, pull the organs apart and search for any part.
+// Step through the systems (or stack them), make layers see-through, tap a part
+// to name it, show labels, slice the body, pull the organs apart and search.
 import { use, useEffect, useMemo, useRef, useState } from 'react';
-import { useRoute, navigate } from '../../router/router';
+import { navigate, useRoute } from '../../router/router';
 import { ModuleShell } from '../../ui/layout';
 import { XRViewer } from '../../xr/XRViewer';
 import { BottomSheet } from '../../ui/BottomSheet';
 import { Button, Chip, IconButton, SegmentedControl, Slider } from '../../ui/controls';
 import { toast } from '../../ui/toastStore';
-import {
-  IconBack,
-  IconChevronRight,
-  IconExplode,
-  IconHelp,
-  IconLabel,
-  IconLayers,
-  IconPlay,
-  IconReset,
-  IconSearch,
-  IconTarget,
-} from '../../ui/icons';
+import { IconBack, IconChevronRight, IconExplode, IconHelp, IconLabel, IconLayers, IconPlay, IconReset, IconSearch, IconSlice, IconTarget } from '../../ui/icons';
 import { entryFor, forgetFailedParts, getParts, requestSystem, tissueOfName, useAtlasModels, type PartsFile } from './atlasModel';
-import { AtlasScene, type AtlasFocus, type AtlasSelection } from './AtlasScene';
+import { AtlasScene, type AtlasFocus, type AtlasSelection, type AtlasSlice, type SliceAxis } from './AtlasScene';
+import { ANATOMY_BACKGROUND } from './sceneUtils';
 import { searchAtlas, type SearchResult } from './search';
 import { isSystemId, SYSTEM_IDS, SYSTEMS, systemDef, tissueDef, type SystemId } from './systems';
 
 type Mode = 'single' | 'overlay';
 type Panel = 'none' | 'layers' | 'search' | 'help';
+type Tool = 'none' | 'explode' | 'slice';
 type Flags = Record<SystemId, boolean>;
 type Levels = Record<SystemId, number>;
 
-const BACKGROUND = 'radial-gradient(ellipse at 50% 38%, #1d2a3d 0%, #0b111c 55%, #05080e 100%)';
+
 const ALL_SOLID = Object.fromEntries(SYSTEM_IDS.map((id) => [id, 1])) as Levels;
 const only = (id: SystemId): Flags => Object.fromEntries(SYSTEM_IDS.map((s) => [s, s === id])) as Flags;
 
-/** Start state from the URL, e.g. #/anatomy/atlas?sys=skeleton,organs */
+const XRAY_SYSTEMS: SystemId[] = ['skeleton', 'muscles', 'nerves', 'vessels', 'organs'];
+const XRAY_OPACITY: Levels = { ...ALL_SOLID, muscles: 0.18, skeleton: 0.4 };
+
+/** Start state from the URL, e.g. #/anatomy/atlas?sys=skeleton,organs or ?preset=xray */
 function initialState(query: URLSearchParams) {
+  const xray = query.get('preset') === 'xray';
   const requested = (query.get('sys') ?? '').split(',').filter(isSystemId);
-  const list: SystemId[] = requested.length ? requested : ['skeleton'];
+  const list: SystemId[] = xray ? XRAY_SYSTEMS : requested.length ? requested : ['skeleton'];
   const visible = Object.fromEntries(SYSTEM_IDS.map((id) => [id, list.includes(id)])) as Flags;
-  return { mode: (list.length > 1 ? 'overlay' : 'single') as Mode, current: list[0], visible };
+  return {
+    mode: (list.length > 1 ? 'overlay' : 'single') as Mode,
+    current: xray ? ('organs' as SystemId) : list[0],
+    visible,
+    opacity: xray ? XRAY_OPACITY : ALL_SOLID,
+  };
 }
+
+const SLICE_AXES: Array<{ value: SliceAxis; label: string }> = [
+  { value: 'y', label: 'Top' },
+  { value: 'z', label: 'Front' },
+  { value: 'x', label: 'Side' },
+];
 
 export default function AnatomyAtlas() {
   const parts = use(getParts());
@@ -49,15 +55,15 @@ export default function AnatomyAtlas() {
   const [mode, setMode] = useState<Mode>(initial.mode);
   const [current, setCurrent] = useState<SystemId>(initial.current);
   const [visible, setVisible] = useState<Flags>(initial.visible);
-  const [opacity, setOpacity] = useState<Levels>(ALL_SOLID);
+  const [opacity, setOpacity] = useState<Levels>(initial.opacity);
   const [labels, setLabels] = useState(false);
-  const [explodeOpen, setExplodeOpen] = useState(false);
+  const [tool, setTool] = useState<Tool>('none');
   const [explode, setExplode] = useState(0);
+  const [slice, setSlice] = useState<AtlasSlice>({ axis: 'z', at: 0.5 });
   const [selection, setSelection] = useState<AtlasSelection | null>(null);
   const [focus, setFocus] = useState<AtlasFocus | null>(null);
   const [resetToken, setResetToken] = useState(0);
   const [panel, setPanel] = useState<Panel>('none');
-  const [hasPicked, setHasPicked] = useState(false);
   const { status, models } = useAtlasModels();
 
   // Systems on screen (the attachments bring the skeleton they sit on).
@@ -69,26 +75,24 @@ export default function AnatomyAtlas() {
     if (!parts) return;
     shownKey.split(',').filter(isSystemId).forEach(requestSystem);
   }, [parts, shownKey]);
+  useEffect(() => () => forgetFailedParts(), []);
 
-  // Tell the user once if a model could not be downloaded.
+  const failed = !parts || (shown.length > 0 && shown.every((id) => status[id] === 'error'));
+  const loading = shown.some((id) => status[id] === 'loading');
+  const activeSelection = selection && shown.includes(selection.system) ? selection : null;
+  const currentDef = systemDef(current);
+  const step = SYSTEM_IDS.indexOf(current);
+
+  // Tell the user once if one model (of several) could not be downloaded.
   const reported = useRef(new Set<SystemId>());
   useEffect(() => {
     for (const id of SYSTEM_IDS) {
       if (status[id] === 'error' && !reported.current.has(id)) {
         reported.current.add(id);
-        toast(`Couldn't load the ${systemDef(id).name.toLowerCase()} model. Check the internet connection.`, { tone: 'warn' });
+        toast(`Couldn't load the ${systemDef(id).name.toLowerCase()} model.`, { tone: 'warn' });
       }
     }
   }, [status]);
-  useEffect(() => {
-    if (!parts) toast('Could not load the 3D anatomy models (no internet?): showing a simple body.', { tone: 'warn', durationMs: 5000 });
-  }, [parts]);
-  useEffect(() => () => forgetFailedParts(), []);
-
-  const fallback = !parts || (shown.length > 0 && shown.every((id) => status[id] === 'error'));
-  const activeSelection = selection && shown.includes(selection.system) ? selection : null;
-  const currentDef = systemDef(current);
-  const step = SYSTEM_IDS.indexOf(current);
 
   // ---------------------------------------------------------------- actions
 
@@ -133,18 +137,17 @@ export default function AnatomyAtlas() {
   const pick = (next: AtlasSelection) => {
     setSelection(next);
     setPanel('none');
-    setHasPicked(true);
   };
 
   const flyTo = (target: AtlasSelection) => setFocus((f) => ({ ...target, token: (f?.token ?? 0) + 1 }));
 
-  const toggleExplode = () => {
-    if (explodeOpen) {
-      setExplodeOpen(false);
+  const openTool = (next: Tool) => {
+    if (tool === next) {
+      setTool('none');
       return;
     }
-    if (!shown.includes('organs')) goTo('organs');
-    setExplodeOpen(true);
+    if (next === 'explode' && !shown.includes('organs')) goTo('organs');
+    setTool(next);
   };
 
   const pickSearchResult = (result: SearchResult) => {
@@ -168,8 +171,8 @@ export default function AnatomyAtlas() {
 
   const xrayPreset = () => {
     setMode('overlay');
-    setVisible({ skeleton: true, muscles: true, nerves: true, vessels: true, organs: true, insertions: false });
-    setOpacity({ ...ALL_SOLID, muscles: 0.18, skeleton: 0.4 });
+    setVisible(Object.fromEntries(SYSTEM_IDS.map((id) => [id, XRAY_SYSTEMS.includes(id)])) as Flags);
+    setOpacity(XRAY_OPACITY);
     setCurrent('organs');
     setPanel('none');
   };
@@ -179,22 +182,23 @@ export default function AnatomyAtlas() {
     showOnly('skeleton');
     setOpacity(ALL_SOLID);
     setExplode(0);
+    setTool('none');
+  };
+
+  const retry = () => {
+    if (!parts) window.location.reload();
+    else shown.filter((id) => status[id] === 'error').forEach(requestSystem);
   };
 
   const info = activeSelection && parts ? describe(parts, activeSelection) : null;
-  const showBar = !info && panel === 'none';
+  const showBar = !info && panel === 'none' && !failed;
 
   return (
-    <ModuleShell
-      title="Anatomy Atlas"
-      subtitle={mode === 'single' ? currentDef.name : `${shown.length} systems`}
-      backTo="/anatomy"
-      topic="anatomy"
-    >
+    <ModuleShell title="Anatomy Atlas" subtitle={mode === 'single' ? currentDef.name : `${shown.length} systems`} backTo="/anatomy" topic="anatomy">
       <XRViewer
         camera={{ position: [0, 0.9, 3.4], fov: 38, near: 0.02, far: 40 }}
-        gl={{ alpha: true }}
-        background={BACKGROUND}
+        gl={{ alpha: true, localClippingEnabled: true }}
+        background={ANATOMY_BACKGROUND}
         onPointerMissed={() => setSelection(null)}
       >
         <AtlasScene
@@ -202,76 +206,99 @@ export default function AnatomyAtlas() {
           shown={shown}
           opacity={opacity}
           explode={explode}
+          slice={tool === 'slice' ? slice : null}
           selection={activeSelection}
           labelSystem={labels && shown.includes(current) ? current : null}
           onPick={pick}
           focus={focus}
           resetToken={resetToken}
-          fallback={fallback}
         />
       </XRViewer>
 
       <div className="hud-top">
-        <div className="atlas-chips" role="toolbar" aria-label="Body systems">
-          {SYSTEMS.map((s) => (
-            <Chip
-              key={s.id}
-              selected={visible[s.id]}
-              color={s.color}
-              loading={status[s.id] === 'loading'}
-              onClick={() => onChip(s.id)}
-            >
-              {s.chip}
-            </Chip>
-          ))}
-        </div>
-        {!hasPicked && showBar && !fallback && <div className="hint glass atlas-hint">Tap any part to see its name</div>}
+        {loading && !failed && (
+          <div className="hint glass">
+            <span className="spinner spinner--sm" style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: 10 }} />
+            Loading {SYSTEMS.filter((s) => status[s.id] === 'loading').map((s) => s.chip.toLowerCase()).join(', ')}
+          </div>
+        )}
+        {!loading && showBar && <div className="hint glass hint--temp atlas-hint">Tap any part to see its name</div>}
       </div>
+
+      {failed && (
+        <div className="overlay" role="alert">
+          <div className="overlay__card">
+            <h2>Couldn&apos;t load the 3D models</h2>
+            <p>Check the internet connection and try again. After the first visit they stay on this phone.</p>
+            <Button variant="primary" size="lg" onClick={retry}>
+              Try again
+            </Button>
+            <Button onClick={() => navigate('/anatomy', { direction: 'back' })}>Back</Button>
+          </div>
+        </div>
+      )}
 
       {showBar && (
         <div className="hud-bottom atlas-bottom">
-          {explodeOpen ? (
+          {tool === 'explode' && (
             <div className="atlas-card glass">
               <div className="atlas-card__grow">
+                <Slider label="Pull the organs apart" value={Math.round(explode * 100)} min={0} max={100} onChange={(v) => setExplode(v / 100)} format={(v) => `${v}%`} />
+              </div>
+              <Button className="btn--ghost" onClick={() => setTool('none')}>
+                Done
+              </Button>
+            </div>
+          )}
+          {tool === 'slice' && (
+            <div className="atlas-card glass">
+              <div className="atlas-card__grow">
+                <SegmentedControl label="Cut direction" value={slice.axis} options={SLICE_AXES} onChange={(axis) => setSlice((s) => ({ ...s, axis }))} />
                 <Slider
-                  label="Pull the organs apart"
-                  value={Math.round(explode * 100)}
-                  min={0}
+                  label="Cut position"
+                  value={Math.round(slice.at * 100)}
+                  min={2}
                   max={100}
-                  onChange={(v) => setExplode(v / 100)}
-                  format={(v) => `${v}%`}
+                  onChange={(v) => setSlice((s) => ({ ...s, at: v / 100 }))}
+                  format={(v) => (v >= 100 ? 'Whole body' : `${v}%`)}
                 />
               </div>
-              <Button onClick={() => setExplodeOpen(false)}>Done</Button>
+              <Button className="btn--ghost" onClick={() => setTool('none')}>
+                Done
+              </Button>
             </div>
-          ) : (
+          )}
+          {tool === 'none' && (
             <div className="atlas-card glass atlas-stepper">
-              <IconButton label="Previous system" className="btn--ghost" onClick={() => goTo(SYSTEM_IDS[(step + SYSTEM_IDS.length - 1) % SYSTEM_IDS.length])}>
+              <IconButton label="Previous system" onClick={() => goTo(SYSTEM_IDS[(step + SYSTEM_IDS.length - 1) % SYSTEM_IDS.length])}>
                 <IconBack />
               </IconButton>
-              <div className="atlas-stepper__text">
-                <div className="atlas-stepper__title">
+              <button type="button" className="atlas-stepper__text atlas-stepper__button" onClick={() => setPanel('layers')}>
+                <span className="atlas-stepper__title">
                   <span className="atlas-dot" style={{ background: currentDef.color }} />
                   {currentDef.name}
                   <span className="atlas-stepper__count">
                     {step + 1}/{SYSTEM_IDS.length}
                   </span>
-                </div>
-                <p className="atlas-stepper__desc">{currentDef.description}</p>
-              </div>
-              <IconButton label="Next system" className="btn--ghost" onClick={() => goTo(SYSTEM_IDS[(step + 1) % SYSTEM_IDS.length])}>
+                </span>
+                <span className="atlas-stepper__desc">{currentDef.description}</span>
+              </button>
+              <IconButton label="Next system" onClick={() => goTo(SYSTEM_IDS[(step + 1) % SYSTEM_IDS.length])}>
                 <IconChevronRight />
               </IconButton>
             </div>
           )}
-          <div className="atlas-tools">
+          <div className="dock">
             <IconButton label="Layers and see-through" onClick={() => setPanel('layers')}>
               <IconLayers />
             </IconButton>
             <IconButton label={labels ? 'Hide labels' : 'Show labels'} on={labels} onClick={() => setLabels(!labels)}>
               <IconLabel />
             </IconButton>
-            <IconButton label="Explode the organs" on={explodeOpen} onClick={toggleExplode}>
+            <IconButton label="Slice the body" on={tool === 'slice'} onClick={() => openTool('slice')}>
+              <IconSlice />
+            </IconButton>
+            <IconButton label="Explode the organs" on={tool === 'explode'} onClick={() => openTool('explode')}>
               <IconExplode />
             </IconButton>
             <IconButton label="Search the body" onClick={() => setPanel('search')}>
@@ -279,9 +306,6 @@ export default function AnatomyAtlas() {
             </IconButton>
             <IconButton label="Reset view" onClick={() => setResetToken((n) => n + 1)}>
               <IconReset />
-            </IconButton>
-            <IconButton label="How to explore" onClick={() => setPanel('help')}>
-              <IconHelp />
             </IconButton>
           </div>
         </div>
@@ -299,7 +323,7 @@ export default function AnatomyAtlas() {
                 Zoom to it
               </Button>
               {info.animation ? (
-                <Button icon={<IconPlay />} onClick={() => navigate(`/anatomy/body?view=${info.animation?.view}`)}>
+                <Button icon={<IconPlay />} onClick={() => navigate(`/anatomy/${info.animation?.view}`)}>
                   {info.animation.title}
                 </Button>
               ) : (
@@ -325,20 +349,17 @@ export default function AnatomyAtlas() {
       )}
 
       {panel === 'layers' && !info && (
-        <BottomSheet title="Layers" subtitle="Show systems and make them see-through" initialSnap="full" onClose={() => setPanel('none')}>
+        <BottomSheet title="Body systems" subtitle="Show them one at a time or stacked" initialSnap="full" onClose={() => setPanel('none')}>
           <div className="sheet__section">
             <SegmentedControl
               label="How systems are shown"
               value={mode}
               options={[
                 { value: 'single', label: 'One at a time' },
-                { value: 'overlay', label: 'Overlay' },
+                { value: 'overlay', label: 'Stacked' },
               ]}
               onChange={changeMode}
             />
-            <p className="field__hint" style={{ marginTop: 6 }}>
-              {mode === 'single' ? 'Tap a system to see it on its own.' : 'Stack systems on top of each other, like the layers of the body.'}
-            </p>
           </div>
           {SYSTEMS.map((s) => (
             <div key={s.id} className="sheet__section atlas-layer">
@@ -362,7 +383,12 @@ export default function AnatomyAtlas() {
             <Button variant="primary" onClick={xrayPreset}>
               X-ray: everything
             </Button>
-            <Button onClick={resetLayers}>Reset layers</Button>
+            <Button onClick={resetLayers}>Reset</Button>
+          </div>
+          <div className="sheet__section">
+            <Button className="btn--ghost" icon={<IconHelp />} onClick={() => setPanel('help')}>
+              How to explore
+            </Button>
           </div>
         </BottomSheet>
       )}
@@ -374,10 +400,9 @@ export default function AnatomyAtlas() {
           <ul className="facts">
             <li>Tap any part of the body to see its name and what it does. Tap empty space to let go.</li>
             <li>Drag with one finger to turn the body. Pinch to zoom. Drag with two fingers to move.</li>
-            <li>Use the coloured buttons at the top to switch body systems, or the arrows at the bottom to step through them.</li>
-            <li>Layers: stack systems in Overlay mode and make the outer ones see-through.</li>
-            <li>Labels name the key parts of the system shown in the bottom card.</li>
-            <li>Explode pulls the organs apart. Search finds any of about 2,500 named parts.</li>
+            <li>The arrows at the bottom step through the six body systems. Tap the system name to stack them.</li>
+            <li>Slice cuts through the body, like a scan. Explode pulls the organs apart.</li>
+            <li>Search finds any of about 2,500 named parts.</li>
           </ul>
           <p className="field__hint">3D models: Z-Anatomy (CC BY-SA 4.0), based on BodyParts3D.</p>
         </BottomSheet>

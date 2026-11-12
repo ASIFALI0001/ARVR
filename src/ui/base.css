@@ -22,7 +22,7 @@ html {
 body {
   font-family: var(--font);
   font-size: var(--fs-md);
-  line-height: 1.5;
+  line-height: 1.45;
   color: var(--text);
   background: var(--bg);
   overflow: hidden;
@@ -30,6 +30,8 @@ body {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 #root {
@@ -46,6 +48,13 @@ ul {
   margin: 0;
 }
 
+h1,
+h2,
+h3 {
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
 button,
 input,
 select {
@@ -60,8 +69,13 @@ button {
   -webkit-touch-callout: none;
 }
 
+img {
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+
 a {
-  color: var(--accent);
+  color: var(--text);
 }
 
 :focus-visible {
@@ -90,7 +104,7 @@ a {
 @keyframes rise-in {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -104,10 +118,56 @@ a {
   }
 }
 
+/* ---------- Screen transitions (View Transitions API; instant where unsupported) ---------- */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 300ms;
+  animation-timing-function: var(--ease);
+  animation-fill-mode: both;
+}
+html[data-nav='forward']::view-transition-old(root) {
+  animation-name: vt-out-left;
+}
+html[data-nav='forward']::view-transition-new(root) {
+  animation-name: vt-in-right;
+}
+html[data-nav='back']::view-transition-old(root) {
+  animation-name: vt-out-right;
+}
+html[data-nav='back']::view-transition-new(root) {
+  animation-name: vt-in-left;
+}
+@keyframes vt-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(32px);
+  }
+}
+@keyframes vt-out-left {
+  to {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+@keyframes vt-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-32px);
+  }
+}
+@keyframes vt-out-right {
+  to {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
-  *::after {
+  *::after,
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }

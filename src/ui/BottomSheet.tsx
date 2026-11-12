@@ -41,6 +41,10 @@ export function BottomSheet({ title, subtitle, children, footer, onClose, initia
     if (!el || modal) return;
     const publish = () => {
       const rect = el.getBoundingClientRect();
+      if (!rect.width && !rect.height) {
+        clearViewInset(insetId); // hidden (display: none) covers nothing
+        return;
+      }
       const dockedRight = rect.left > window.innerWidth * 0.3;
       setViewInset(insetId, dockedRight ? { right: window.innerWidth - rect.left } : { bottom: window.innerHeight - rect.top });
     };

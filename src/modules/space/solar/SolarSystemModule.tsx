@@ -114,24 +114,27 @@ export default function SolarSystemModule() {
 
       {!hasSelected && panel === 'none' && (
         <div className="hud-top">
-          <div className="hint glass">Tap a planet to fly to it</div>
+          <div className="hint glass hint--temp">Tap a planet to fly to it</div>
         </div>
       )}
 
       {showBar && (
         <div className="hud-bottom">
-          <SegmentedControl
-            label="Time speed"
-            value={String(timeSpeed)}
-            options={SPEED_PRESETS}
-            onChange={(value) => setTimeSpeed(Number(value))}
-          />
-          <IconButton label="Controls" onClick={() => setPanel('controls')}>
-            <IconSliders />
-          </IconButton>
-          <IconButton label="Reset view" onClick={resetView}>
-            <IconReset />
-          </IconButton>
+          <div className="dock">
+            <SegmentedControl
+              label="Time speed"
+              value={String(timeSpeed)}
+              options={SPEED_PRESETS}
+              onChange={(value) => setTimeSpeed(Number(value))}
+            />
+            <span className="dock__sep" />
+            <IconButton label="Controls" onClick={() => setPanel('controls')}>
+              <IconSliders />
+            </IconButton>
+            <IconButton label="Reset view" onClick={resetView}>
+              <IconReset />
+            </IconButton>
+          </div>
         </div>
       )}
 

@@ -354,21 +354,24 @@ export default function DayNightSeasons() {
       <div className="hud-top">
         <div className="hud-card glass">
           <strong>{seasonName(day)}</strong> · {latLabel(observerLatitude)} · day {dayLengthText} ·{' '}
-          <strong>{fmtHour(hour)}</strong> {inDaylight ? '☀️' : '🌙'}
+          <strong>{fmtHour(hour)}</strong> {inDaylight ? 'daylight' : 'night'}
         </div>
       </div>
 
       {panel === 'none' && (
         <div className="hud-bottom">
-          <Button variant={autoPlay ? 'primary' : 'default'} icon={autoPlay ? <IconPause size={18} /> : <IconPlay size={18} />} onClick={() => setAutoPlay(!autoPlay)}>
-            {autoPlay ? 'Pause' : 'Animate'}
-          </Button>
-          <IconButton label="Controls" onClick={() => setPanel('controls')}>
-            <IconSliders />
-          </IconButton>
-          <IconButton label="What am I seeing?" onClick={() => setPanel('info')}>
-            <IconInfo />
-          </IconButton>
+          <div className="dock">
+            <Button variant={autoPlay ? 'primary' : 'default'} icon={autoPlay ? <IconPause size={18} /> : <IconPlay size={18} />} onClick={() => setAutoPlay(!autoPlay)}>
+              {autoPlay ? 'Pause' : 'Animate'}
+            </Button>
+            <span className="dock__sep" />
+            <IconButton label="Controls" onClick={() => setPanel('controls')}>
+              <IconSliders />
+            </IconButton>
+            <IconButton label="What am I seeing?" onClick={() => setPanel('info')}>
+              <IconInfo />
+            </IconButton>
+          </div>
         </div>
       )}
 

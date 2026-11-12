@@ -85,11 +85,14 @@ export function ModuleShell({ title, subtitle, backTo, topic, actions, viewModes
     const measure = () => {
       let top = 0;
       let bottom = 0;
+      // Hidden elements (display: none) have an empty box: skip them.
       root.querySelectorAll('.topbar__title, .topbar .btn, .hud-top > *').forEach((el) => {
-        top = Math.max(top, el.getBoundingClientRect().bottom);
+        const rect = el.getBoundingClientRect();
+        if (rect.width || rect.height) top = Math.max(top, rect.bottom);
       });
       root.querySelectorAll('.hud-bottom > *').forEach((el) => {
-        bottom = Math.max(bottom, window.innerHeight - el.getBoundingClientRect().top);
+        const rect = el.getBoundingClientRect();
+        if (rect.width || rect.height) bottom = Math.max(bottom, window.innerHeight - rect.top);
       });
       setViewInset('module-chrome', { top, bottom });
     };
@@ -100,7 +103,7 @@ export function ModuleShell({ title, subtitle, backTo, topic, actions, viewModes
   useEffect(() => () => clearViewInset('module-chrome'), []);
 
   return (
-    <div ref={rootRef} className={`module topic-${topic}`}>
+    <div ref={rootRef} className={['module', `topic-${topic}`, query.has('shot') && 'module--shot'].filter(Boolean).join(' ')}>
       <div className="module__stage">{children}</div>
       <TopBar
         title={title}

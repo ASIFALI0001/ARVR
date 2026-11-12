@@ -1,6 +1,10 @@
 // A tiny hash router: every screen has a URL like `#/space/solar?mode=3d`,
 // the phone's Back button works, and any demo step can be bookmarked.
+// Moving between screens animates with the View Transitions API where the
+// browser has it (Chrome, Safari 18+): forward slides in from the right,
+// back from the left. Elsewhere the change is instant.
 import { useMemo, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 
 export interface RouteState {
   /** Normalised path, always starting with "/" (e.g. "/space/solar"). */
@@ -10,18 +14,14 @@ export interface RouteState {
 }
 
 type HistoryState = { idx?: number } | null;
+type Direction = 'forward' | 'back' | 'none';
 
 function readHash(): string {
   return window.location.hash || '#/';
 }
 
-function subscribe(onChange: () => void): () => void {
-  window.addEventListener('hashchange', onChange);
-  window.addEventListener('popstate', onChange);
-  return () => {
-    window.removeEventListener('hashchange', onChange);
-    window.removeEventListener('popstate', onChange);
-  };
+function currentIdx(): number {
+  return (window.history.state as HistoryState)?.idx ?? 0;
 }
 
 export function parseHash(hash: string): RouteState {
@@ -31,9 +31,46 @@ export function parseHash(hash: string): RouteState {
   return { path, query: new URLSearchParams(rawQuery) };
 }
 
-/** Current route; re-renders when the hash changes. */
+// The hash React currently shows (it lags the URL for the length of a transition).
+let committed = typeof window === 'undefined' ? '#/' : readHash();
+let committedIdx = typeof window === 'undefined' ? 0 : currentIdx();
+const listeners = new Set<() => void>();
+
+function subscribe(onChange: () => void): () => void {
+  listeners.add(onChange);
+  return () => {
+    listeners.delete(onChange);
+  };
+}
+
+const getSnapshot = () => committed;
+
+/** Show the screen for the current URL, animating when it is a different screen. */
+function commit(direction: Direction): void {
+  const next = readHash();
+  if (next === committed) return;
+  const apply = () => {
+    committed = next;
+    committedIdx = currentIdx();
+    listeners.forEach((listener) => listener());
+  };
+  const otherScreen = parseHash(next).path !== parseHash(committed).path;
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (!otherScreen || direction === 'none' || reduceMotion || typeof document.startViewTransition !== 'function') {
+    apply();
+    return;
+  }
+  const root = document.documentElement;
+  root.dataset.nav = direction;
+  const transition = document.startViewTransition(() => flushSync(apply));
+  transition.finished.finally(() => {
+    if (root.dataset.nav === direction) delete root.dataset.nav;
+  });
+}
+
+/** Current route; re-renders when the screen changes. */
 export function useRoute(): RouteState {
-  const hash = useSyncExternalStore(subscribe, readHash, () => '#/');
+  const hash = useSyncExternalStore(subscribe, getSnapshot, () => '#/');
   return useMemo(() => parseHash(hash), [hash]);
 }
 
@@ -47,12 +84,8 @@ export function href(path: string, query?: Record<string, string | undefined>): 
   return `#${path}${qs ? `?${qs}` : ''}`;
 }
 
-function currentIdx(): number {
-  return (window.history.state as HistoryState)?.idx ?? 0;
-}
-
 /** Go to a route. `replace` swaps the current history entry instead of adding one. */
-export function navigate(to: string, opts: { replace?: boolean } = {}): void {
+export function navigate(to: string, opts: { replace?: boolean; direction?: Direction } = {}): void {
   const target = to.startsWith('#') ? to : `#${to}`;
   if (target === window.location.hash) return;
   const url = `${window.location.pathname}${window.location.search}${target}`;
@@ -61,8 +94,7 @@ export function navigate(to: string, opts: { replace?: boolean } = {}): void {
   } else {
     window.history.pushState({ idx: currentIdx() + 1 }, '', url);
   }
-  // pushState/replaceState don't fire hashchange, so tell subscribers ourselves.
-  window.dispatchEvent(new HashChangeEvent('hashchange'));
+  commit(opts.direction ?? (opts.replace ? 'none' : 'forward'));
 }
 
 /** Change some query values of the current route (default: replace, no new history entry). */
@@ -81,12 +113,16 @@ export function setQuery(patch: Record<string, string | undefined>, opts: { repl
  */
 export function goBack(fallback: string): void {
   if (currentIdx() > 0) window.history.back();
-  else navigate(fallback, { replace: true });
+  else navigate(fallback, { replace: true, direction: 'back' });
 }
 
-/** Call once at start-up so the first entry has an index. */
+/** Call once at start-up: gives the first entry an index and listens for Back / Forward. */
 export function initRouter(): void {
   if ((window.history.state as HistoryState)?.idx === undefined) {
     window.history.replaceState({ idx: 0 }, '', window.location.href);
   }
+  committed = readHash();
+  committedIdx = currentIdx();
+  window.addEventListener('popstate', () => commit(currentIdx() < committedIdx ? 'back' : 'forward'));
+  window.addEventListener('hashchange', () => commit('none')); // typed or pasted URLs
 }
