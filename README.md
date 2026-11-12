@@ -20,6 +20,7 @@ npm run models:build   # rebuild the anatomy models (needs the raw downloads, se
 npm run models:names   # list all part names + check the anatomy info cards
 npm run models:extra   # rebuild the heart / neuron / air-sac close-up models (needs the raw downloads)
 npm run thumbs         # re-render the menu pictures from the app itself (dev server must be running)
+npm run markers        # re-render the AR cards and compile their tracking data (dev server must be running)
 ```
 
 ### Test on your phone
@@ -47,6 +48,7 @@ src/
   ui/                    design system: tokens.css, buttons, chips, bottom sheet, sliders, toasts, layout
   xr/                    XRViewer (one viewer for every view mode), device capabilities, view modes
     ar/                  AR "Place in Room": placement, reticle, gestures, WebXR session, AR Quick Look export
+    marker/              AR Marker: camera, MindAR tracking of the printed cards
   three/                 shared 3D helpers: quality tiers, textures, labels (self-hosted font), dispose
   hooks/                 wake lock, full screen, page visibility, media queries
   pages/                 Home (+ desktop QR code)
@@ -55,10 +57,11 @@ src/
     physiology/          Heart, Lungs, Brain, Digestion (Z-Anatomy organs + 3 close-up models)
     space/               Solar System, Day & Night, Eclipses, Stars & Beyond
 public/                  textures (WebP), label font, GPU benchmark data, models/anatomy (6 GLB + parts.json),
-                         models/extra (3 close-up GLB), thumbs (menu pictures rendered from the app)
+                         models/extra (3 close-up GLB), thumbs (menu pictures rendered from the app),
+                         markers (printable AR cards + tracking data), vendor/mind-ar-1.2.5 (MindAR, unchanged)
 assets-src/              original full-size textures (not deployed)
 scripts/                 texture + model pipelines (inspect-models, build-models, extract-names, build-extra-models),
-                         render-thumbs (menu pictures)
+                         render-thumbs (menu pictures), make-markers (AR cards)
 raw-models/              the big Z-Anatomy downloads (git-ignored, not deployed)
 ```
 
@@ -106,6 +109,14 @@ Every anatomy screen and the Solar System can be placed in the room: tap the **e
 
 The XR library loads only when AR is opened. Code: `src/xr/ar/` (`ArStage` places the scene, `ArXr` runs hit tests and anchors, `useArController` handles the session, gestures and the iPhone export).
 
+## AR: Marker (printed cards)
+
+Works on every phone with a camera, iPhone included: tap the **eye** button → **AR — Marker** → **Start camera**, and point the camera at the screen's card. Print the cards from `/markers/index.html` (one per A4 page, 15×20 cm) or show one on another screen.
+- Cards: **body** (Anatomy Atlas, Lungs, Digestion), **heart**, **brain**, **Solar System**. The screen's own scene stands on its card (sizes: on the card / big), with its labels, animations and controls; tap a part for its card.
+- When the card leaves the view the model stays a moment, then shrinks away; it pops back when the card is found again. Exit, leaving the screen or switching apps turns the camera off.
+- Tracking: [MindAR](https://github.com/hiukim/mind-ar-js) 1.2.5 (MIT), its browser build vendored unchanged in `public/vendor/mind-ar-1.2.5/` and driven by our own code (`src/xr/marker/`); it loads only in this mode (364 KB gzip + 0.45–0.6 MB per card).
+- The cards are rendered from the app's own scenes and compiled by `npm run markers` (`scripts/make-markers.mjs`), which also reports how many features each card has (all four beat the old marker pictures).
+
 ## Anatomy models: how they are made
 
 The Z-Anatomy downloads are 19 million triangles (1.4 GB of OBJ files). A Node pipeline turns them into six phone models of 40k–140k triangles each (590k in total, 2.7 MB), keeping every part's name:
@@ -130,6 +141,7 @@ Details, numbers and before/after comparisons: [docs/MODELS.md](docs/MODELS.md).
   - "Beating-heart" by jalmer: https://sketchfab.com/3d-models/beating-heart-d9845afb1ee64ad094adc96320c67d98
   - "Neuron" by Versal: https://sketchfab.com/3d-models/neuron-d40557a1e4154267b78117433bc51296
   - "Alveoli Model" by odesypt: https://sketchfab.com/3d-models/alveoli-model-bb1526fdcd204973ba5128b948eefc26
+- AR card tracking: **MindAR** by hiukim (https://github.com/hiukim/mind-ar-js), **MIT**; licence in `public/vendor/mind-ar-1.2.5/LICENSE`.
 - Model tools: **meshoptimizer** and **glTF Transform** (MIT); the app decodes the models with three.js' meshopt decoder (MIT).
 - Astronomical data: NASA Planetary Fact Sheet, JPL Horizons, the IAU and standard star catalogues.
 

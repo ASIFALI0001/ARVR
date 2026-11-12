@@ -1,7 +1,7 @@
 # Project Progress — EduXR (Anatomy + Solar System)
 
-Overall: 4 / 8 phases done (50%)
-[██████████░░░░░░░░░░] 50%
+Overall: 5 / 8 phases done (63%)
+[█████████████░░░░░░░] 63%
 
 | Phase | Name | Status | Completed on |
 |---|---|---|---|
@@ -10,7 +10,7 @@ Overall: 4 / 8 phases done (50%)
 | 2 | Anatomy module | ✅ Done | 2026-11-12 |
 | 2b | Real physiology + UI redesign (extra, from your feedback) | ✅ Done | 2026-11-12 |
 | 3 | AR — Place in Room | ✅ Done | 2026-11-12 |
-| 4 | AR — Marker | ⬜ Not started | — |
+| 4 | AR — Marker | ✅ Done | 2026-11-12 |
 | 5 | Magic Window + Cardboard VR | ⬜ Not started | — |
 | 6 | Demo polish | ⬜ Not started | — |
 | 7 | QA pass + DEMO.md | ⬜ Not started | — |
@@ -168,17 +168,21 @@ Fixed on the way: taps on 3D parts would have crashed in AR (`isTap` read a valu
 
 **iPhone 16:** in the view-mode menu "AR — Place in Room" says "Works here"; **View in your room** opens Apple's AR viewer with the model (Atlas skeleton, cut-open heart, Solar System).
 
-## Phase 4 — AR Marker  ⬜
-- [ ] Vendor MindAR's browser build (MIT); drive its `Controller` with our own three.js/R3F code (its three wrapper does not work with three 0.182)
-- [ ] Marker images: heart, brain, body (from AR-Anatomy, improved if weak) + a generated solar-system marker
-- [ ] Feature-quality check per marker; improve weak ones and report
-- [ ] Compile `targets.mind` (automated headless run, or the hidden page `#/tools/compile-markers`)
-- [ ] heart → beating heart, brain → brain, body → full body, solar → solar system
-- [ ] Smoothing (`filterMinCF` / `filterBeta`), keep the model briefly then fade out when the marker is lost, "Point at the marker" hint
-- [ ] Camera and renderer fully stopped on exit
-- [ ] Camera permission denied → message + back to 3D
-- [ ] Printable A4 markers page in `public/markers/`
-- [ ] `npm run lint` + `npm run build` clean, test on iQOO Neo 10 + iPhone 16, screenshots in `screenshots/phase4/`, redeploy, PHASES.md updated, commit
+## Phase 4 — AR Marker  ✅
+- [x] Vendored MindAR 1.2.5's browser build (MIT) in `public/vendor/mind-ar-1.2.5/` (unchanged, loaded only in Marker mode, cached for a year) and drive its `Controller` with our own code: the camera video sits behind the see-through 3D canvas, the 3D camera gets MindAR's field of view, and the card's pose moves the screen's own scene (same models, labels, animations and controls as in 3D)
+- [x] Marker images. Changed: all four cards are our own renders (body, heart, brain, Solar System), because the AR-Anatomy pictures are stock images with unclear licences and two were weak for tracking (white areas; the heart was 225 px). Each card is a dense non-repeating pattern + the model + a title band, 3:4, printed 15×20 cm (`public/markers/*.jpg`, 1800×2400)
+- [x] Feature-quality check per card (`npm run markers` prints it): all four have more features than the old `brain.jpg` (29 tracking / 219 matching points): body 58 / 448, heart 54 / 449, brain 53 / 423, solar 38 / 453. Changed: the solar card's dark render is inset in a framed window, which gave it enough detail
+- [x] Compiled automatically in headless Chrome by `scripts/make-markers.mjs`. Changed: one `.mind` file per card (0.45–0.6 MB, compiled from a 600×800 copy) instead of one 2.8 MB `targets.mind`, so a screen downloads only its own card
+- [x] heart card → Heart, brain card → Brain (its labelled left side faces you), body card → Anatomy Atlas (and Lungs, Digestion), Solar System card → Solar System (floating above the card, bigger planet names). Sizes: **On the card** / **Big**. Taps on parts open their cards
+- [x] Smoothing (MindAR's One Euro filter set steadier: `filterMinCF` 0.0001, `filterBeta` 0.01); when the card is lost the model stays 0.8 s, then shrinks away, and pops back in when found; "Point the camera at the heart card" hint with the card's picture
+- [x] Camera and tracker fully stopped on exit, on leaving the screen and when the app goes to the background (checked: no live camera tracks after exit; MindAR's worker is terminated). Rotating the phone restarts tracking with the new camera size
+- [x] Camera blocked / no camera / camera busy → message + Back to 3D (checked with a blocked camera)
+- [x] Printable page `public/markers/index.html` (open it from the start card: "Print the cards"): one card per A4 page with which screen it opens; works offline
+- [x] `npm run lint` + `npm run build` clean (0 errors, 0 warnings); production build: every screen 0 console errors, 0 requests to other sites; screenshots in `screenshots/phase4/`; redeploy, PHASES.md updated, commit
+
+Tested on a computer with Chrome's fake camera playing a video of each card lying on a table at an angle: every card was found in 1–2 s after the camera started (3.4–5.5 s from the button), the models stood on their cards, taps opened cards, and exit stopped the camera. Fixed on the way: MindAR reads frames with `drawImage(video, 0, 0, video.width, video.height)`, so the video's width/height attributes must be the camera's size (without them it saw a blank image); Vite's dev server refuses `import()` of files in `public/`, so MindAR loads with a module `<script>`; 3D labels vanished on cards (their size limits assumed metres); the Atlas Slice plane now follows the body in AR (clipping planes are in world space).
+
+**Must be tested on the phones:** tracking from 20–60 cm and at an angle, jitter vs. lag (the filter settings), smoothness with the camera running, the camera permission prompt, and that the camera light goes off after Exit (iPhone: green dot).
 
 ## Phase 5 — Magic Window + Cardboard VR  ⬜
 - [ ] Gyro controls: iOS "Enable motion" button, smoothing, Recenter button, touch-drag still works
@@ -221,26 +225,27 @@ Fixed on the way: taps on 3D parts would have crashed in AR (`isTap` read a valu
 - [ ] Final deploy + screenshots in `screenshots/phase7/`
 
 ## Notes / blockers
-- **Waiting on you:** test AR on both phones (steps below), then your OK to start Phase 4 (AR Marker).
-- **AR on a computer (dev only):** `npm run dev`, then open `https://localhost:5173/?caps=ar#/anatomy/atlas?mode=ar-place`: an emulated headset in a synthetic room stands in for the phone. `?caps=ios,quicklook` shows the iPhone path. Use `localhost`, not the IP address (the emulator only runs there).
+- **Waiting on you:** print the cards and test AR Marker on both phones (steps below), then your OK to start Phase 5 (Magic Window + Cardboard VR). Phase 3 (AR Place) still needs its phone test too.
+- **AR on a computer (dev only):** `npm run dev`, then open `https://localhost:5173/?caps=ar#/anatomy/atlas?mode=ar-place`: an emulated headset in a synthetic room stands in for the phone. `?caps=ios,quicklook` shows the iPhone path. Use `localhost`, not the IP address (the emulator only runs there). AR Marker works with a webcam pointed at a card on screen or on paper.
+- **AR cards:** `npm run markers` (with `npm run dev` running) renders the four cards from the app and compiles their tracking data into `public/markers/`.
 - **GitHub + deploy:** your repo is https://github.com/ASIFALI0001/ARVR (branch `main`). Every push to `main` deploys to https://eduxr-delta.vercel.app automatically. Your teammate's repo stays as remote `upstream` (fetch-only).
 - **Anatomy models:** all 12 zips are in `EDVR\raw-models\` (6 glTF + 6 original OBJ; git-ignored). The original Google Drive link is dead; the Sketchfab pages are in [docs/AUDIT.md](docs/AUDIT.md). The built phone models (2.7 MB) are in `public/models/anatomy/` and are committed. The three close-up zips you downloaded (heart, neuron, air sacs) are in `raw-models\` too; their built models (2.5 MB) are in `public/models/extra/`, committed.
-- **Bundle (Phase 3 build, gzip):** home screen ≈ 78 KB in total (HTML + CSS + app shell + React). Opening the first 3D screen adds three.js + R3F + the shared scene kit ≈ 344 KB once, then 3–11 KB per screen. AR loads 22 KB more when it is opened (10 KB more for the iPhone export). Models load on demand: 0.2–0.8 MB per body system (shared by the Atlas and the physiology screens) plus 0.4–1.3 MB per close-up.
-- **Defaults in use** (you didn't object): name "EduXR — Anatomy & Space"; near-black neutral UI with a coral accent (anatomy) and a soft blue accent (space); keep `brain.jpg`, put the heart on a sharper marker card, replace the iStock body image with a render of our own Z-Anatomy model.
+- **Bundle (Phase 4 build, gzip):** home screen ≈ 78 KB in total (HTML + CSS + app shell + React). Opening the first 3D screen adds three.js + R3F + the shared scene kit ≈ 344 KB once, then 3–11 KB per screen. AR Place loads 22 KB more when it is opened (10 KB more for the iPhone export); AR Marker loads MindAR (364 KB) and the card's tracking data (0.45–0.6 MB). Models load on demand: 0.2–0.8 MB per body system (shared by the Atlas and the physiology screens) plus 0.4–1.3 MB per close-up.
+- **Defaults in use** (you didn't object): name "EduXR — Anatomy & Space"; near-black neutral UI with a coral accent (anatomy) and a soft blue accent (space); AR cards are our own renders (changed in Phase 4: the old marker pictures were stock images).
 - **Phone checks done in emulation only:** layouts, taps and errors were checked on iPhone 16 / iQOO Neo 10 screen sizes in Chrome, and AR in the WebXR emulator. Real AR (camera, surfaces, anchors, smoothness) and Apple's AR viewer need your test below.
 
 ## How to test the last finished phase on my phone
-Phase 3 is live at **https://eduxr-delta.vercel.app**. Use a bright room with a floor or table that is not plain white or shiny.
+Phase 4 is live at **https://eduxr-delta.vercel.app**.
 
-**iQOO Neo 10 (Chrome):**
-1. Open **Anatomy Atlas**, tap the **eye** button at the top (it says *3D*) → **AR — Place in Room** → **Start AR**. Allow the camera when Chrome asks (the first time it may also ask to install or update *Google Play Services for AR*).
-2. Point the phone at the floor and move it slowly until a white ring appears, then tap: the skeleton drops onto the floor at life size. Walk around it; it should stay in place.
-3. Drag to move it, pinch to resize, twist two fingers to turn it. Switch **Life size / Tabletop** at the top. Tap the ribs → their card opens. **Place again** (↻) puts it somewhere else.
-4. Exit (✕). Try the same on **Heart** (switch **Cut open** while in AR, change the heart rate), **Lungs** (**Air sacs**), **Brain** (**Neuron**) and **Digestion**.
-5. **Solar System** → AR → place it on a table (**Tabletop**), tap a planet, then try **Walk inside** and walk among the planets.
-6. While in AR, switch to another app and back: the screen should say *AR stopped* with **Start AR** to go back in.
+**Get the cards:** on a computer open **https://eduxr-delta.vercel.app/markers/index.html** and print it (A4, actual size; one card per page). No printer? Show a card full screen on a laptop or tablet instead.
 
-**iPhone 16 (Safari):**
-7. On the Atlas, Heart, Lungs, Brain, Digestion or Solar System, tap the **eye** button → **AR — Place in Room** → **View in your room**. Apple's AR viewer opens with the model (it does not move there; pinch to resize it). Try the cut-open heart and the Solar System.
+**On both phones (iQOO Neo 10 in Chrome, iPhone 16 in Safari):**
+1. Open **Heart**, tap the **eye** button at the top → **AR — Marker** → **Start camera**, and allow the camera.
+2. Lay the heart card flat in good light and point the phone at it from about 30 cm. The beating heart should stand on the card within a second or two. Walk around it a little and tilt the phone.
+3. Tap a part of the heart → its card opens. Switch **On the card / Big** at the top. Change the heart rate.
+4. Cover the card with your hand: the heart stays a moment, then shrinks away; uncover it and it pops back.
+5. Exit (✕): you are back in 3D and the camera is off (on the iPhone the green dot disappears).
+6. Try the **brain card** on Brain, the **body card** on the Anatomy Atlas (and Lungs / Digestion), and the **Solar System card** on the Solar System.
+7. With the camera running, switch to another app and back: it says the camera stopped, with **Start camera** to go on.
 
-Tell me what feels slow or shaky, any model that looks too dark or too bright, and anything confusing.
+Tell me if a model shakes or lags behind the card, how close / far tracking works, and anything that feels slow. (If you have not tested Phase 3 yet, its checklist is in the Phase 3 section above.)
